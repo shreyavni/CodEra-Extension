@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "AI PR Review Agent (BYOK)",
+  "version": "1.0",
+  "description": "1-click RAG + Multi-Agent PR review using your own Gemini API key.",
+  "permissions": ["storage"],
+  "host_permissions": ["https://github.com/*", "http://127.0.0.1:8000/*"],
+  "action": {
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://github.com/*"],
+      "js": ["content.js"]
+    }
+  ]
+}

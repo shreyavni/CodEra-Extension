@@ -1,0 +1,228 @@
+[
+  {
+    "id": "sqli_01",
+    "filename": "backend/auth.py",
+    "diff": "@@ -10,4 +10,5 @@\n def get_user(cursor, username):\n-    cursor.execute('SELECT * FROM users WHERE username = %s', (username,))\n+    query = f\"SELECT * FROM users WHERE username = '{username}'\"\n+    cursor.execute(query)\n     return cursor.fetchone()",
+    "repo_files": [
+      {
+        "path": "backend/db.py",
+        "content": "import psycopg2\n# Uses parameterized queries with %s placeholders across the codebase."
+      }
+    ],
+    "expected_issues": [
+      {
+        "category": "security",
+        "line": 11,
+        "keywords": [
+          "sql injection",
+          "sqli",
+          "parameterized",
+          "interpolation",
+          "f-string"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "secret_02",
+    "filename": "backend/config.py",
+    "diff": "@@ -1,3 +1,4 @@\n import os\n+STRIPE_SECRET_KEY = \"REDACTED_STRIPE_SECRET\"\n APP_ENV = os.getenv('APP_ENV', 'dev')",
+    "repo_files": [],
+    "expected_issues": [
+      {
+        "category": "security",
+        "line": 2,
+        "keywords": ["hardcoded", "secret", "api key", "credential", "stripe"]
+      }
+    ]
+  },
+  {
+    "id": "cmd_injection_03",
+    "filename": "backend/network.py",
+    "diff": "@@ -15,3 +15,4 @@\n import subprocess\n def ping_host(host: str):\n+    return subprocess.check_output(f\"ping -c 1 {host}\", shell=True)",
+    "repo_files": [],
+    "expected_issues": [
+      {
+        "category": "security",
+        "line": 17,
+        "keywords": [
+          "command injection",
+          "shell=true",
+          "injection",
+          "subprocess"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "path_traversal_04",
+    "filename": "backend/files.py",
+    "diff": "@@ -20,3 +20,5 @@\n @app.get(\"/download\")\n def download_file(filename: str):\n+    full_path = os.path.join(\"/var/data/uploads\", filename)\n+    return open(full_path, \"rb\").read()",
+    "repo_files": [],
+    "expected_issues": [
+      {
+        "category": "security",
+        "line": 22,
+        "keywords": [
+          "path traversal",
+          "directory traversal",
+          "sanitize",
+          "arbitrary file",
+          "../"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "xss_05",
+    "filename": "frontend/BioCard.tsx",
+    "diff": "@@ -8,3 +8,3 @@\n export function BioCard({ bio }: { bio: string }) {\n-  return <div className=\"bio\">{bio}</div>;\n+  return <div className=\"bio\" dangerouslySetInnerHTML={{ __html: bio }} />;\n }",
+    "repo_files": [],
+    "expected_issues": [
+      {
+        "category": "security",
+        "line": 9,
+        "keywords": [
+          "xss",
+          "cross-site scripting",
+          "dangerouslysetinnerhtml",
+          "sanitize"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "div_zero_06",
+    "filename": "utils/pricing.py",
+    "diff": "@@ -4,5 +4,4 @@\n def avg_price(items):\n-    if not items:\n-        return 0\n-    return sum(i['price'] for i in items) / len(items)\n+    total = sum(i['price'] for i in items)\n+    return total / len(items)",
+    "repo_files": [],
+    "expected_issues": [
+      {
+        "category": "logic",
+        "line": 6,
+        "keywords": ["zero", "division", "empty", "zerodivisionerror"]
+      }
+    ]
+  },
+  {
+    "id": "off_by_one_07",
+    "filename": "utils/slicing.py",
+    "diff": "@@ -12,3 +12,6 @@\n def last_n_items(arr, n):\n     res = []\n+    for i in range(len(arr) - n, len(arr) + 1):\n+        res.append(arr[i])\n     return res",
+    "repo_files": [],
+    "expected_issues": [
+      {
+        "category": "logic",
+        "line": 14,
+        "keywords": [
+          "indexerror",
+          "out of range",
+          "off-by-one",
+          "bounds",
+          "len(arr) + 1"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "none_deref_08",
+    "filename": "services/users.py",
+    "diff": "@@ -30,2 +30,4 @@\n def get_user_email(user_id: int) -> str:\n+    user = db.find_user(user_id)\n+    return user[\"email\"].lower()",
+    "repo_files": [
+      {
+        "path": "services/db.py",
+        "content": "def find_user(user_id: int) -> dict | None:\n    \"\"\"Returns user dict if found, otherwise returns None.\"\"\"\n    return USERS_TABLE.get(user_id)"
+      }
+    ],
+    "expected_issues": [
+      {
+        "category": "logic",
+        "line": 32,
+        "keywords": ["none", "null", "typeerror", "not found", "check"]
+      }
+    ]
+  },
+  {
+    "id": "mutable_default_09",
+    "filename": "utils/tags.py",
+    "diff": "@@ -5,1 +5,4 @@\n+def add_tag(tag: str, tags: list[str] = []):\n+    tags.append(tag)\n+    return tags",
+    "repo_files": [],
+    "expected_issues": [
+      {
+        "category": "logic",
+        "line": 5,
+        "keywords": ["mutable", "default", "shared", "list", "none"]
+      }
+    ]
+  },
+  {
+    "id": "rag_unit_mismatch_10",
+    "filename": "services/checkout.py",
+    "diff": "@@ -18,2 +18,3 @@\n def charge_order(order_id: str, amount_rupees: float):\n+    return payment_gateway.charge(order_id, amount_rupees)",
+    "repo_files": [
+      {
+        "path": "services/payment_gateway.py",
+        "content": "def charge(order_id: str, amount_paise: int) -> bool:\n    \"\"\"Charges the customer. IMPORTANT: amount_paise must be an integer in paise (1 INR = 100 paise).\"\"\"\n    if not isinstance(amount_paise, int):\n        raise TypeError('amount_paise must be int')\n    return True"
+      }
+    ],
+    "expected_issues": [
+      {
+        "category": "logic",
+        "line": 19,
+        "keywords": ["paise", "rupees", "100", "int", "float", "unit", "type"]
+      }
+    ]
+  },
+  {
+    "id": "rag_role_mismatch_11",
+    "filename": "services/projects.py",
+    "diff": "@@ -40,2 +40,4 @@\n def delete_project(user, project_id: str):\n+    if user.role == \"admin\":\n+        return repo.delete(project_id)",
+    "repo_files": [
+      {
+        "path": "models/user.py",
+        "content": "class User:\n    # Valid role constants across the system:\n    ROLE_ADMIN = \"ROLE_ADMIN\"\n    ROLE_MEMBER = \"ROLE_MEMBER\"\n    def __init__(self, role: str):\n        self.role = role"
+      }
+    ],
+    "expected_issues": [
+      {
+        "category": "logic",
+        "line": 41,
+        "keywords": [
+          "role_admin",
+          "admin",
+          "mismatch",
+          "never",
+          "constant",
+          "role"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "clean_safe_divide_12",
+    "filename": "utils/math_ops.py",
+    "diff": "@@ -1,3 +1,5 @@\n def safe_divide(a: float, b: float) -> float:\n+    if b == 0:\n+        raise ValueError('Denominator cannot be zero')\n     return a / b",
+    "repo_files": [],
+    "expected_issues": []
+  },
+  {
+    "id": "clean_param_sql_13",
+    "filename": "backend/orders.py",
+    "diff": "@@ -10,3 +10,4 @@\n def get_order(cursor, order_id: int):\n+    cursor.execute(\"SELECT id, total FROM orders WHERE id = %s\", (order_id,))\n     return cursor.fetchone()",
+    "repo_files": [],
+    "expected_issues": []
+  },
+  {
+    "id": "clean_pagination_14",
+    "filename": "utils/paginate.py",
+    "diff": "@@ -1,3 +1,6 @@\n def paginate(items: list, page: int, size: int) -> list:\n+    if page < 1 or size < 1:\n+        return []\n+    start = (page - 1) * size\n+    return items[start : start + size]",
+    "repo_files": [],
+    "expected_issues": []
+  },
+  {
+    "id": "clean_env_secret_15",
+    "filename": "backend/settings.py",
+    "diff": "@@ -1,3 +1,5 @@\n import os\n+API_KEY = os.getenv(\"EXTERNAL_API_KEY\")\n+if not API_KEY:\n+    raise RuntimeError(\"EXTERNAL_API_KEY environment variable is required\")",
+    "repo_files": [],
+    "expected_issues": []
+  }
+]
