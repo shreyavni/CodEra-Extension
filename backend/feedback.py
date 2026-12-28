@@ -10,30 +10,33 @@ from pydantic import BaseModel, Field
 
 logger = logging.getLogger("codera.feedback")
 
+DEFAULT_CLIENT_ID = "local"
+DPO_FILENAME = "codera-dpo-dataset.jsonl"
+
 
 class FeedbackRequest(BaseModel):
-    pr_url: str
-    filename: str
+    pr_url: str = Field(..., min_length=1, max_length=500)
+    filename: str = Field(..., min_length=1, max_length=1000)
     line: int = Field(..., ge=1)
     decision: Literal["accepted", "rejected"]
-    comment: str
-    suggested_code: str = ""
-    original_code: str = ""
-    severity: str = ""
-    category: str = ""
-    provider: str = ""
-    model: str = ""
-    verification_status: str = ""
+    comment: str = Field(..., min_length=1, max_length=10_000)
+    suggested_code: str = Field(default="", max_length=20_000)
+    original_code: str = Field(default="", max_length=20_000)
+    severity: str = Field(default="", max_length=40)
+    category: str = Field(default="", max_length=40)
+    provider: str = Field(default="", max_length=40)
+    model: str = Field(default="", max_length=200)
+    verification_status: str = Field(default="", max_length=40)
 
 
 class FeedbackKeyRequest(BaseModel):
     """Identifies one review finding for clearing/changing feedback."""
 
-    pr_url: str
-    filename: str
+    pr_url: str = Field(..., min_length=1, max_length=500)
+    filename: str = Field(..., min_length=1, max_length=1000)
     line: int = Field(..., ge=1)
-    category: str = ""
-    comment: str = ""
+    category: str = Field(default="", max_length=40)
+    comment: str = Field(default="", max_length=10_000)
 
 
 _FEEDBACK_LOCK = threading.Lock()
@@ -49,19 +52,28 @@ def _feedback_path() -> Path:
     )
 
 
-def _finding_key(row: dict) -> tuple[str, str, int, str, str]:
-    """Stable identity for one finding; later decisions replace earlier ones."""
+def _row_client_id(row: dict) -> str:
+    return str(row.get("client_id") or DEFAULT_CLIENT_ID)
+
+
+def _finding_key(row: dict) -> tuple[str, str, str, int, str, str]:
+    """Stable identity for one finding, scoped to one extension installation."""
     try:
         line = int(row.get("line") or 0)
     except (TypeError, ValueError):
         line = 0
     return (
+        _row_client_id(row),
         str(row.get("pr_url") or "").strip(),
         str(row.get("filename") or "").strip(),
         line,
         str(row.get("category") or "").strip().lower(),
         str(row.get("comment") or "").strip(),
     )
+
+
+def _rows_for_client(rows: list[dict], client_id: str) -> list[dict]:
+    return [row for row in rows if _row_client_id(row) == (client_id or DEFAULT_CLIENT_ID)]
 
 
 def _parse_timestamp(value: object) -> datetime:
@@ -78,7 +90,7 @@ def _parse_timestamp(value: object) -> datetime:
 
 def _dedupe_latest(rows: list[dict]) -> list[dict]:
     """Keeps only the newest decision for each finding, oldest first."""
-    latest: dict[tuple[str, str, int, str, str], tuple[datetime, int, dict]] = {}
+    latest: dict[tuple[str, str, str, int, str, str], tuple[datetime, int, dict]] = {}
     for index, row in enumerate(rows):
         if not isinstance(row, dict):
             continue
@@ -147,17 +159,19 @@ def _write_rows(path: Path, rows: list[dict]) -> None:
             temp_path.unlink(missing_ok=True)
 
 
-def record_feedback(req: FeedbackRequest) -> dict:
+def record_feedback(req: FeedbackRequest, client_id: str = DEFAULT_CLIENT_ID) -> dict:
     """Upserts feedback by finding so changing a decision never duplicates rows."""
     path = _feedback_path()
+    client_id = client_id or DEFAULT_CLIENT_ID
     with _FEEDBACK_LOCK:
         rows, malformed = _read_rows()
-        key = _finding_key(req.model_dump())
-        updated = any(_finding_key(row) == key for row in rows)
         record = {
             **req.model_dump(),
+            "client_id": client_id,
             "timestamp": datetime.now(UTC).isoformat(),
         }
+        key = _finding_key(record)
+        updated = any(_finding_key(row) == key for row in rows)
         rows = [row for row in rows if _finding_key(row) != key]
         rows.append(record)
         _write_rows(path, _dedupe_latest(rows))
@@ -166,20 +180,22 @@ def record_feedback(req: FeedbackRequest) -> dict:
     return {"stored": True, "decision": req.decision, "updated": updated}
 
 
-def remove_feedback(req: FeedbackKeyRequest) -> dict:
+def remove_feedback(req: FeedbackKeyRequest, client_id: str = DEFAULT_CLIENT_ID) -> dict:
     """Removes the feedback decision for one finding (used by Clear/Undo)."""
     path = _feedback_path()
+    client_id = client_id or DEFAULT_CLIENT_ID
     with _FEEDBACK_LOCK:
         rows, malformed = _read_rows()
-        key = _finding_key(req.model_dump())
+        key = _finding_key({**req.model_dump(), "client_id": client_id})
         kept = [row for row in rows if _finding_key(row) != key]
         removed = len(kept) != len(rows)
         deduped = _dedupe_latest(kept)
         if removed or len(deduped) != len(rows):
             _write_rows(path, deduped)
+        remaining = len(_rows_for_client(deduped, client_id))
     if malformed:
         logger.warning("Dropped %d malformed feedback row(s) while removing.", malformed)
-    return {"removed": removed, "remaining": len(deduped)}
+    return {"removed": removed, "remaining": remaining}
 
 
 def _compute_stats(rows: list[dict], malformed: int) -> dict:
@@ -205,19 +221,20 @@ def _compute_stats(rows: list[dict], malformed: int) -> dict:
     }
 
 
-def feedback_stats() -> dict:
+def feedback_stats(client_id: str = DEFAULT_CLIENT_ID) -> dict:
     rows, malformed = _read_rows()
-    return _compute_stats(_dedupe_latest(rows), malformed)
+    latest = _dedupe_latest(_rows_for_client(rows, client_id or DEFAULT_CLIENT_ID))
+    return _compute_stats(latest, malformed)
 
 
-def feedback_overview(limit: int = 20) -> dict:
+def feedback_overview(limit: int = 20, client_id: str = DEFAULT_CLIENT_ID) -> dict:
     """Returns deduplicated stats and recent decisions with their exact DPO pairs."""
     rows, malformed = _read_rows()
-    latest = _dedupe_latest(rows)
+    latest = _dedupe_latest(_rows_for_client(rows, client_id or DEFAULT_CLIENT_ID))
     stats = _compute_stats(latest, malformed)
     items = []
     for row in reversed(latest):
-        item = dict(row)
+        item = {key: value for key, value in row.items() if key != "client_id"}
         item["dpo_pair"] = _dpo_pair(row)
         items.append(item)
     return {
@@ -227,42 +244,39 @@ def feedback_overview(limit: int = 20) -> dict:
     }
 
 
-def export_dpo_dataset() -> dict:
+def export_dpo_dataset(client_id: str = DEFAULT_CLIENT_ID) -> dict:
+    """Builds a client-scoped JSONL preference dataset and returns it as text."""
     rows, malformed = _read_rows()
-    latest = _dedupe_latest(rows)
-    source = _feedback_path()
-    output = source.parent / "dpo_dataset.jsonl"
-    output.parent.mkdir(parents=True, exist_ok=True)
+    latest = _dedupe_latest(_rows_for_client(rows, client_id or DEFAULT_CLIENT_ID))
+    lines: list[str] = []
 
-    exported = 0
-    with output.open("w", encoding="utf-8", newline="\n") as dpo_file:
-        for row in latest:
-            pair = _dpo_pair(row)
-            if pair is None:
-                continue
-            original = str(row.get("original_code") or "").strip()
-            prompt = (
-                f"PR: {row.get('pr_url', '')}\n"
-                f"File: {row.get('filename', '')}:{row.get('line', '')}\n"
-                f"Issue: {row.get('comment', '')}\n"
-                f"Original code: {original}\n"
-                "Return the preferred corrected line."
+    for row in latest:
+        pair = _dpo_pair(row)
+        if pair is None:
+            continue
+        original = str(row.get("original_code") or "").strip()
+        prompt = (
+            f"PR: {row.get('pr_url', '')}\n"
+            f"File: {row.get('filename', '')}:{row.get('line', '')}\n"
+            f"Issue: {row.get('comment', '')}\n"
+            f"Original code: {original}\n"
+            "Return the preferred corrected line."
+        )
+        lines.append(
+            json.dumps(
+                {
+                    "prompt": prompt,
+                    "chosen": pair["chosen"],
+                    "rejected": pair["rejected"],
+                },
+                ensure_ascii=False,
             )
-            dpo_file.write(
-                json.dumps(
-                    {
-                        "prompt": prompt,
-                        "chosen": pair["chosen"],
-                        "rejected": pair["rejected"],
-                    },
-                    ensure_ascii=False,
-                )
-                + "\n"
-            )
-            exported += 1
+        )
 
+    content = "\n".join(lines) + ("\n" if lines else "")
     return {
-        "exported": exported,
+        "exported": len(lines),
         "skipped_malformed": malformed,
-        "path": str(output),
+        "filename": DPO_FILENAME,
+        "content": content,
     }

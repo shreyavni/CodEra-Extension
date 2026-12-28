@@ -1,4 +1,5 @@
 import json
+import os
 import subprocess
 import tempfile
 import unittest
@@ -158,6 +159,72 @@ class SandboxTests(unittest.TestCase):
             )
             self.assertEqual(result["verification_status"], "failed")
             self.assertIn("S105", result["verification_error"])
+
+    def test_verify_python_workspace_can_skip_pytest(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            workspace = Path(temp_dir)
+            (workspace / "app.py").write_text("x = 1\n", encoding="utf-8")
+            with patch.object(sandbox, "_run_command") as run_command:
+                run_command.return_value = subprocess.CompletedProcess([], 0, "", "")
+                result = sandbox._verify_python_workspace(
+                    workspace,
+                    "app.py",
+                    Path("python"),
+                    original_content="x = 1\n",
+                    run_tests=False,
+                )
+        self.assertEqual(result["verification_status"], "passed")
+        commands = [call.args[0] for call in run_command.call_args_list]
+        self.assertFalse(any("pytest" in command for command in commands))
+        self.assertTrue(any("py_compile" in command for command in commands))
+
+    @patch.object(sandbox, "_get_shared_python_executable")
+    @patch.object(sandbox, "_run_command")
+    def test_hosted_mode_verification_never_creates_venv_or_runs_pytest(
+        self,
+        run_command,
+        get_shared_python,
+    ):
+        run_command.return_value = subprocess.CompletedProcess([], 0, "", "")
+        content = "def add(a, b):\n    return a - b\n"
+        with patch.dict(os.environ, {"CODERA_HOSTED_MODE": "true"}):
+            result = sandbox.verify_suggested_code(
+                filename="app.py",
+                original_content=content,
+                line_number=2,
+                suggested_code="    return a + b",
+                changed_files=[{"filename": "app.py", "content": content}],
+                repo_files=[],
+            )
+        self.assertEqual(result["verification_status"], "passed")
+        self.assertEqual(result["verification_mode"], "static")
+        get_shared_python.assert_not_called()
+        commands = [call.args[0] for call in run_command.call_args_list]
+        self.assertTrue(any("py_compile" in command for command in commands))
+        self.assertTrue(any("ruff" in command for command in commands))
+        self.assertFalse(any("pytest" in command for command in commands))
+        self.assertFalse(any("venv" in command for command in commands))
+
+    def test_non_hosted_mode_still_runs_pytest(self):
+        content = "def add(a, b):\n    return a - b\n"
+        with (
+            patch.dict(os.environ, {"CODERA_HOSTED_MODE": "false"}),
+            patch.object(sandbox, "_get_shared_python_executable", return_value=Path("python")),
+            patch.object(sandbox, "_run_command") as run_command,
+        ):
+            run_command.return_value = subprocess.CompletedProcess([], 0, "", "")
+            result = sandbox.verify_suggested_code(
+                filename="app.py",
+                original_content=content,
+                line_number=2,
+                suggested_code="    return a + b",
+                changed_files=[{"filename": "app.py", "content": content}],
+                repo_files=[],
+            )
+        self.assertEqual(result["verification_status"], "passed")
+        self.assertEqual(result["verification_mode"], "sandbox")
+        commands = [call.args[0] for call in run_command.call_args_list]
+        self.assertTrue(any("pytest" in command for command in commands))
 
 
 if __name__ == "__main__":

@@ -134,6 +134,21 @@ class StructuredLLMTests(unittest.TestCase):
             client.generate_comments("review", AgentResponse)
         self.assertEqual(post.call_count, 1)
 
+    @patch("llm_client.httpx.post")
+    def test_auth_error_redacts_api_key_from_exception_and_logs(self, post):
+        post.side_effect = RuntimeError("401 invalid api key secret-gsk-test-123")
+        client = llm_client.StructuredLLM(
+            provider="groq", api_key="secret-gsk-test-123", model="m1"
+        )
+        with (
+            self.assertLogs("codera.llm", level="WARNING") as logs,
+            self.assertRaises(llm_client.LLMError) as caught,
+        ):
+            client.generate_comments("review", AgentResponse)
+        self.assertNotIn("secret-gsk-test-123", str(caught.exception))
+        self.assertIn("[redacted]", str(caught.exception))
+        self.assertFalse(any("secret-gsk-test-123" in line for line in logs.output))
+
 
 if __name__ == "__main__":
     unittest.main()

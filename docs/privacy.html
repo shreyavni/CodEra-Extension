@@ -5,7 +5,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>CodEra Privacy Policy</title>
-    <meta name="description" content="Privacy policy for the CodEra Chrome extension and local backend." />
+    <meta name="description" content="Privacy policy for the CodEra Chrome extension and hosted BYOK API." />
     <link rel="icon" type="image/png" href="store/icon-128.png" />
     <style>
         :root {
@@ -227,7 +227,7 @@
     <main class="page">
         <nav class="top-nav" aria-label="Site links">
             <a href="index.html">← Back to CodEra</a>
-            <a href="downloads/codera-extension-v1.1.0.zip" download>Download extension ↓</a>
+            <a href="downloads/codera-extension-v1.2.0.zip" download>Download extension ↓</a>
         </nav>
         <header>
             <img class="logo" src="store/icon-128.png" width="46" height="46" alt="CodEra logo" />
@@ -238,13 +238,14 @@
         </header>
 
         <h1>Privacy Policy</h1>
-        <p class="meta">Effective date: December 28, 2026 · Applies to the CodEra Chrome extension (v1.1.0) and the
-            open-source backend that runs on your machine.</p>
+        <p class="meta">Effective date: December 28, 2026 · Applies to the CodEra Chrome extension (v1.2.0), the hosted
+            CodEra BYOK API, and the open-source backend when you self-host it.</p>
 
         <div class="callout">
-            <p><strong>Short version:</strong> CodEra has no accounts and no developer-operated servers. Your keys and
-                settings stay in your browser, and reviews go only to your own local backend and the AI provider you
-                choose (Gemini, Groq, or local Ollama).</p>
+            <p><strong>Short version:</strong> CodEra has no accounts and no analytics. Bring your own Gemini or Groq
+                key: it stays in Chrome and is sent over HTTPS with each review request. The hosted backend uses it in
+                memory only and never writes it to disk. Accept/Reject feedback is stored on the backend under a random
+                per-installation ID, separate from other installations.</p>
         </div>
 
         <h2>1. Data stored in your browser</h2>
@@ -257,6 +258,14 @@
                 </tr>
             </thead>
             <tbody>
+                <tr>
+                    <td>Connection setting (Hosted, Local, or Custom URL)</td>
+                    <td>To remember which CodEra backend the extension should call.</td>
+                </tr>
+                <tr>
+                    <td>Random installation ID (<code>X-Codera-Client-Id</code>)</td>
+                    <td>To keep your feedback separate from other installations' feedback on the backend.</td>
+                </tr>
                 <tr>
                     <td>AI provider and optional model override</td>
                     <td>To send reviews to the provider and model you selected.</td>
@@ -279,30 +288,47 @@
                 </tr>
                 <tr>
                     <td>Accept/Reject decisions</td>
-                    <td>To show prior decisions and build a local DPO training dataset.</td>
+                    <td>To show prior decisions and let the backend build your DPO training dataset.</td>
                 </tr>
             </tbody>
         </table>
         <p>This data stays in your Chrome profile until you clear it or uninstall the extension. Keys and tokens are
-            sent only to the CodEra backend on your computer, never to the CodEra project.</p>
+            sent only to the CodEra API endpoint you configured (the hosted HTTPS API by default, or a local/custom
+            backend you choose) and, for reviews, to the AI provider and GitHub as described below. They are not sent to
+            any other party.</p>
 
-        <h2>2. Data sent to the local backend</h2>
-        <p>When you start a review, the extension sends the pull request URL and your saved settings to
-            <code>http://127.0.0.1:8000</code> or <code>http://localhost:8000</code>. The backend then:</p>
+        <h2>2. Data sent to the CodEra backend</h2>
+        <p>When you start a review, the extension sends the pull request URL, your saved settings (provider, API key,
+            model, optional GitHub token, posting and style flags), and your anonymous installation ID over HTTPS to
+            the configured backend. The default hosted API is
+            <code>https://shreyavni-codera-backend.hf.space</code>. The backend then:</p>
         <ul>
-            <li>Fetches the pull request and repository snapshot from GitHub (with your token, or anonymously).</li>
-            <li>Indexes code locally with Tree-sitter, local ONNX embeddings, and ChromaDB stored on your disk.</li>
-            <li>Sends the PR diff and selected repository context to the AI provider you selected. With Ollama,
-                everything stays on your machine.</li>
-            <li>Runs local scanners and sandbox verification, which may execute repository tests from the PR snapshot in
-                a temporary local workspace.</li>
-            <li>Stores Accept/Reject feedback locally in <code>backend/feedback/preferences.jsonl</code> (or your
-                configured <code>FEEDBACK_LOG_PATH</code>). Opening the popup's Feedback / DPO tab returns the
-                deduplicated feedback summary to that popup, lets you clear a decision, and exported DPO datasets are
-                written next to the feedback file. Changing Accept ↔ Reject replaces the earlier decision for that
-                finding.</li>
-            <li>Posts review comments to GitHub only when you enable posting and provide a token.</li>
+            <li><strong>Fetches the pull request and repository snapshot from GitHub</strong> using your GitHub token if
+                you supplied one, and otherwise anonymously.</li>
+            <li><strong>Indexes repository code</strong> with Tree-sitter, Jina ONNX code embeddings, and ChromaDB in
+                ephemeral container storage (<code>/tmp</code>) to retrieve review context.</li>
+            <li><strong>Sends review prompts to the AI provider you selected.</strong> For Gemini or Groq, the PR diff
+                and selected repository context are sent to that provider's API using your key. Ollama is available only
+                with a local/self-hosted backend; the hosted service rejects it.</li>
+            <li><strong>Verifies suggested fixes.</strong> The hosted API runs static checks only — <code>py_compile</code>,
+                Ruff comparison against the original line, and Tree-sitter or Node syntax checks. It does not create
+                virtual environments or execute repository tests. A local/self-hosted backend may additionally execute
+                repository tests from the PR snapshot in a temporary workspace.</li>
+            <li><strong>Stores Accept/Reject feedback per installation</strong> in a server-side JSONL log keyed by your
+                anonymous installation ID. Opening the Feedback / DPO tab returns only your own deduplicated summary;
+                clearing a decision removes that finding for your installation. Export returns your JSONL dataset as
+                content that the extension downloads in the browser — no server-side export file is created. Changing
+                Accept ↔ Reject replaces the earlier decision for that finding.</li>
+            <li><strong>Posts review comments to GitHub</strong> only when you enable posting and provide a token with
+                permission to do so.</li>
         </ul>
+        <p><strong>API key handling:</strong> your provider key and GitHub token are used in memory to process the
+            request that carried them. The hosted backend does not write them to disk or into feedback records and
+            leaves its own server-side provider key variables empty. The backend does not build a user account or
+            profile.</p>
+        <p><strong>Self-hosted/local mode:</strong> if you switch the popup connection to Local or a Custom URL, your
+            browser talks to that backend instead, and you control its files (<code>FEEDBACK_LOG_PATH</code>,
+            <code>CHROMA_PERSIST_DIR</code>) and its deployment configuration.</p>
 
         <h2>3. Third-party services</h2>
         <p>Their own privacy policies and terms apply when you use them:</p>
@@ -315,17 +341,17 @@
                     target="_blank">Google Privacy Policy</a>.</li>
             <li><a href="https://groq.com/privacy-policy/" rel="noopener noreferrer" target="_blank">Groq Privacy
                     Policy</a>.</li>
-            <li><a href="https://ollama.com/" rel="noopener noreferrer" target="_blank">Ollama</a> — runs locally and
-                needs no key.</li>
+            <li><a href="https://ollama.com/" rel="noopener noreferrer" target="_blank">Ollama</a> — only for local or
+                self-hosted use; runs on your machine and needs no key.</li>
         </ul>
-        <p>Free-tier AI inputs may be used by the provider to improve their models. Use Ollama if you need reviews to
-            stay entirely offline.</p>
+        <p>Free-tier AI inputs may be used by the provider to improve their models. Use local Ollama if you need
+            reviews to stay entirely offline.</p>
 
         <h2>4. What CodEra does not do</h2>
         <ul>
-            <li>No CodEra accounts, sign-in, or developer-operated servers.</li>
-            <li>No analytics, telemetry, crash reporting, advertising, or tracking.</li>
+            <li>No CodEra accounts, sign-in, advertising, analytics, telemetry, crash reporting, or tracking.</li>
             <li>We do not sell, rent, or share your data.</li>
+            <li>The hosted backend does not store provider API keys or GitHub tokens.</li>
             <li>We do not use your data for purposes unrelated to reviewing pull requests or to determine
                 creditworthiness.</li>
         </ul>
@@ -333,19 +359,30 @@
         <h2>5. Data retention and deletion</h2>
         <ul>
             <li><strong>Browser data:</strong> clear fields in the popup and save, clear individual feedback decisions
-                from the Feedback / DPO tab (which also removes them from the local backend), or remove the extension
-                from <code>chrome://extensions</code> to delete its local storage.</li>
-            <li><strong>Backend data:</strong> delete <code>backend/feedback/</code> and <code>backend/chroma/</code>, or
-                your configured <code>FEEDBACK_LOG_PATH</code> and <code>CHROMA_PERSIST_DIR</code>.</li>
+                from the Feedback / DPO tab (which also removes them from the backend for your installation), or remove
+                the extension from <code>chrome://extensions</code> to delete its local storage.</li>
+            <li><strong>Hosted feedback:</strong> stored on ephemeral backend storage and keyed only by your anonymous
+                installation ID. Clear decisions in the Feedback / DPO tab to remove them; container storage may also be
+                reset on redeploy. DPO exports are downloaded directly to your browser.</li>
+            <li><strong>Self-hosted/local backend data:</strong> delete <code>backend/feedback/</code> and
+                <code>backend/chroma/</code>, or your configured <code>FEEDBACK_LOG_PATH</code> and
+                <code>CHROMA_PERSIST_DIR</code>.</li>
             <li><strong>Third-party data:</strong> refer to GitHub, Google, or Groq for data sent to those services.</li>
         </ul>
 
         <h2>6. Security</h2>
-        <p>The local backend binds to <code>127.0.0.1</code> by default; do not expose it to untrusted networks. API keys
-            and tokens are stored unencrypted in Chrome's local extension storage, so anyone with access to your browser
-            profile can read them. Use limited-scope tokens and revoke keys you no longer need. The extension is open
-            source at <a href="https://github.com/shreyavni/CodEra-Extension" rel="noopener noreferrer"
-                target="_blank">github.com/shreyavni/CodEra-Extension</a>.</p>
+        <ul>
+            <li>The default hosted API is served over HTTPS. Local HTTP endpoints are allowed only for
+                <code>localhost</code> / <code>127.0.0.1</code>. If you self-host, put it behind HTTPS and do not expose
+                unauthenticated development servers to untrusted networks.</li>
+            <li>The hosted API validates GitHub PR URLs, enforces request-size, concurrency and rate limits, and
+                disables pytest execution in hosted mode.</li>
+            <li>API keys and GitHub tokens are stored unencrypted in Chrome's local extension storage, so anyone with
+                access to your browser profile can read them. Use limited-scope tokens and revoke keys you no longer
+                need.</li>
+            <li>The extension is open source at <a href="https://github.com/shreyavni/CodEra-Extension"
+                    rel="noopener noreferrer" target="_blank">github.com/shreyavni/CodEra-Extension</a>.</li>
+        </ul>
 
         <h2>7. Chrome Web Store Limited Use</h2>
         <p>CodEra's use of information received from Chrome APIs and GitHub adheres to the <a

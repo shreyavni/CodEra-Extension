@@ -33,6 +33,13 @@ class LLMError(RuntimeError):
     pass
 
 
+def _redact_secret(text: object, secret: str | None) -> str:
+    value = str(text)
+    if secret and len(secret) >= 4:
+        value = value.replace(secret, "[redacted]")
+    return value
+
+
 def _is_transient(exc: Exception) -> bool:
     text = str(exc).lower()
     return any(
@@ -289,22 +296,27 @@ class StructuredLLM:
                 return comments
             except Exception as exc:  # noqa: BLE001 - retried/fallback across models
                 last_error = exc
+                safe_error = _redact_secret(exc, self.api_key)[:200]
                 logger.warning(
                     "Attempt %d (%s/%s) failed: %s",
                     attempt + 1,
                     self.provider,
                     model_name,
-                    str(exc)[:200],
+                    safe_error,
                 )
                 if _is_auth_error(exc):
-                    raise LLMError(f"{self.provider} authentication failed: {exc}") from exc
+                    raise LLMError(
+                        f"{self.provider} authentication failed: "
+                        f"{_redact_secret(exc, self.api_key)}"
+                    ) from exc
                 if attempt < len(self.models) - 1:
                     if _is_transient(exc):
                         delay = float(os.getenv("LLM_RETRY_SLEEP", "2")) * (attempt + 1)
                         time.sleep(delay)
                     continue
         raise LLMError(
-            f"All {self.provider} models failed. Last error: {last_error}"
+            f"All {self.provider} models failed. Last error: "
+            f"{_redact_secret(last_error, self.api_key)}"
         ) from last_error
 
 

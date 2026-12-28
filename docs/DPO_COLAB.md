@@ -2,16 +2,25 @@
 
 This guide turns Accept/Reject feedback collected by CodEra into a DPO preference dataset and fine-tunes `Qwen/Qwen2.5-Coder-3B-Instruct` with Unsloth.
 
-## 1. Export the dataset locally
+## 1. Export the dataset
 
-Start the backend, review some PRs with the extension, click **Accept**/**Reject** on suggestions, then:
+Review some PRs with the extension, click **Accept**/**Reject** on suggestions, then open the popup's **Feedback / DPO** tab and click **Export DPO dataset**. The extension downloads `codera-dpo-dataset.jsonl` from your own per-installation feedback (isolated by the anonymous `X-Codera-Client-Id` header).
+
+The API endpoint returns the JSONL as content rather than writing a file on the server:
 
 ```powershell
+# Hosted API (add your install's client ID header)
+curl -X POST https://shreyavni-codera-backend.hf.space/feedback/export-dpo `
+  -H "X-Codera-Client-Id: <your-installation-id>"
+
+# Local/self-hosted backend (no header required in local mode)
 curl -X POST http://127.0.0.1:8000/feedback/export-dpo
-# -> backend/feedback/dpo_dataset.jsonl
+# -> {"exported": 12, "skipped_malformed": 0, "filename": "codera-dpo-dataset.jsonl", "content": "..."}
 ```
 
-At least a few dozen accepted and rejected pairs with non-empty `original_code` / `suggested_code` give usable signal. `GET /feedback/stats` shows the number of usable preference pairs.
+The popup's **Export DPO dataset** button handles the download for you. `GET /feedback/stats` (with the same client ID in hosted mode) shows the number of usable preference pairs.
+
+At least a few dozen accepted and rejected pairs with non-empty `original_code` / `suggested_code` give usable signal.
 
 ## 2. Colab setup
 
@@ -23,13 +32,13 @@ In a new Colab notebook (Runtime -> Change runtime type -> **T4 GPU**):
 # !pip install -q unsloth trl peft accelerate datasets bitsandbytes
 ```
 
-Upload `dpo_dataset.jsonl` to Colab (Files panel or `google.colab.files.upload()`), along with `train_dpo.py`.
+Upload `codera-dpo-dataset.jsonl` to Colab (Files panel or `google.colab.files.upload()`), along with `train_dpo.py`.
 
 ## 3. Train
 
 ```python
 !python train_dpo.py \
-  --dataset dpo_dataset.jsonl \
+  --dataset codera-dpo-dataset.jsonl \
   --model Qwen/Qwen2.5-Coder-3B-Instruct \
   --output dpo-model \
   --epochs 1 \
@@ -48,7 +57,7 @@ Run this locally (or in Colab with the `dpo_comparison.py` script) after downloa
 
 ```bash
 python evaluation/dpo_comparison.py \
-  --dataset dpo_dataset.jsonl \
+  --dataset codera-dpo-dataset.jsonl \
   --model Qwen/Qwen2.5-Coder-3B-Instruct \
   --adapter dpo-model \
   --output evaluation/results
@@ -58,4 +67,4 @@ It computes preference accuracy (how often `chosen` has higher per-token log-lik
 
 ## Optional: serve the fine-tuned model locally
 
-Merge the adapter or serve it with vLLM/Ollama and point CodEra at it (`--provider ollama --model <name>`). For DPO adapters, merge into the base model first (e.g. `model.merge_and_unload()`) and export to GGUF for Ollama.
+Merge the adapter or serve it with vLLM/Ollama and point CodEra at it (`--provider ollama --model <name>` with a local/self-hosted backend). For DPO adapters, merge into the base model first (e.g. `model.merge_and_unload()`) and export to GGUF for Ollama.

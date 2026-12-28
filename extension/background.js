@@ -6,26 +6,121 @@
  * with a keep-alive ping so Chrome does not suspend the worker mid-review.
  */
 
-const API_BASE = "http://127.0.0.1:8000";
+const DEFAULT_HOSTED_API_BASE = "https://shreyavni-codera-backend.hf.space";
+const LOCAL_API_BASE = "http://127.0.0.1:8000";
 const REVIEW_TIMEOUT_MS = 12 * 60 * 1000;
 const FEEDBACK_TIMEOUT_MS = 20 * 1000;
-const HEALTH_TIMEOUT_MS = 4000;
+const HEALTH_TIMEOUT_MS = 6000;
+const CLIENT_ID_KEY = "coderaClientId";
 const BACKEND_START_HINT =
   "Start it from the backend folder: .\\venv312\\Scripts\\python.exe -m uvicorn main:app --host 127.0.0.1 --port 8000";
 
-function friendlyError(error) {
+function storageGet(keys) {
+  return new Promise((resolve) => {
+    try {
+      chrome.storage.local.get(keys, (data) => resolve(data || {}));
+    } catch {
+      resolve({});
+    }
+  });
+}
+
+function storageSet(values) {
+  return new Promise((resolve) => {
+    try {
+      chrome.storage.local.set(values, () => resolve());
+    } catch {
+      resolve();
+    }
+  });
+}
+
+function normalizeApiBase(value) {
+  if (typeof value !== "string") return "";
+  const trimmed = value.trim().replace(/\/+$/, "");
+  if (!trimmed) return "";
+  try {
+    const url = new URL(trimmed);
+    if (url.username || url.password) return "";
+    if (url.pathname && url.pathname !== "/") return "";
+    if (url.protocol === "https:") return url.origin;
+    if (url.protocol === "http:" && ["127.0.0.1", "localhost"].includes(url.hostname)) {
+      return url.origin;
+    }
+  } catch {
+    return "";
+  }
+  return "";
+}
+
+async function resolveApiConfig() {
+  const data = await storageGet(["apiBaseMode", "apiBaseCustom"]);
+  const mode = ["hosted", "local", "custom"].includes(data.apiBaseMode)
+    ? data.apiBaseMode
+    : "hosted";
+  if (mode === "local") {
+    return { mode: "local", apiBase: LOCAL_API_BASE, hosted: false };
+  }
+  if (mode === "custom") {
+    const custom = normalizeApiBase(data.apiBaseCustom);
+    if (custom) {
+      let hostname = "";
+      try {
+        hostname = new URL(custom).hostname;
+      } catch {
+        hostname = "";
+      }
+      const isLocalHost = hostname === "127.0.0.1" || hostname === "localhost";
+      return { mode: "custom", apiBase: custom, hosted: !isLocalHost };
+    }
+  }
+  return { mode: "hosted", apiBase: DEFAULT_HOSTED_API_BASE, hosted: true };
+}
+
+function makeClientId() {
+  if (globalThis.crypto && typeof globalThis.crypto.randomUUID === "function") {
+    return globalThis.crypto.randomUUID();
+  }
+  const bytes = new Uint8Array(16);
+  globalThis.crypto.getRandomValues(bytes);
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+async function getClientId() {
+  const data = await storageGet([CLIENT_ID_KEY]);
+  const existing = typeof data[CLIENT_ID_KEY] === "string" ? data[CLIENT_ID_KEY].trim() : "";
+  if (/^[A-Za-z0-9._-]{8,128}$/.test(existing)) return existing;
+  const id = makeClientId();
+  await storageSet({ [CLIENT_ID_KEY]: id });
+  return id;
+}
+
+function friendlyError(error, config) {
   const message = String((error && error.message) || error || "Unknown error");
   if (
-    /Failed to fetch|NetworkError|Load failed|fetch failed|ERR_CONNECTION_REFUSED|ECONNREFUSED/i.test(
+    /Failed to fetch|NetworkError|Load failed|fetch failed|ERR_CONNECTION_REFUSED|ECONNREFUSED|ERR_NAME_NOT_RESOLVED|ERR_INTERNET_DISCONNECTED|ERR_FAILED/i.test(
       message
     )
   ) {
-    return `Cannot reach the CodEra backend at ${API_BASE}. Make sure the server is running.\n${BACKEND_START_HINT}`;
+    if (config && config.mode === "local") {
+      return `Cannot reach the local CodEra backend at ${config.apiBase}. Make sure the server is running.\n${BACKEND_START_HINT}`;
+    }
+    return `Cannot reach the CodEra backend at ${
+      config ? config.apiBase : DEFAULT_HOSTED_API_BASE
+    }. Check your internet connection, then press Refresh. If you self-host, update the Backend settings in the popup.`;
   }
   return message;
 }
 
+function configError(error, config) {
+  const wrapped = error instanceof Error ? error : new Error(String(error || "Unknown error"));
+  wrapped.apiConfig = config;
+  return wrapped;
+}
+
 async function requestJson(path, { method = "GET", body, timeoutMs = 20000, signal } = {}) {
+  const config = await resolveApiConfig();
+  const clientId = await getClientId();
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   const forwardAbort = () => controller.abort();
@@ -37,22 +132,28 @@ async function requestJson(path, { method = "GET", body, timeoutMs = 20000, sign
   try {
     let response;
     try {
-      response = await fetch(`${API_BASE}${path}`, {
+      const headers = {
+        Accept: "application/json",
+        "X-Codera-Client-Id": clientId,
+      };
+      if (body) headers["Content-Type"] = "application/json";
+      response = await fetch(`${config.apiBase}${path}`, {
         method,
-        headers: body
-          ? { "Content-Type": "application/json", Accept: "application/json" }
-          : { Accept: "application/json" },
+        headers,
         body: body ? JSON.stringify(body) : undefined,
         signal: controller.signal,
       });
     } catch (error) {
-      if (signal && signal.aborted) throw new Error("Request cancelled.");
+      if (signal && signal.aborted) throw configError(new Error("Request cancelled."), config);
       if (controller.signal.aborted) {
-        throw new Error(
-          `The backend did not respond within ${Math.round(timeoutMs / 1000)} seconds.`
+        throw configError(
+          new Error(
+            `The CodEra backend did not respond within ${Math.round(timeoutMs / 1000)} seconds.`
+          ),
+          config
         );
       }
-      throw new Error(friendlyError(error));
+      throw configError(new Error(friendlyError(error, config)), config);
     }
 
     const raw = await response.text();
@@ -66,16 +167,29 @@ async function requestJson(path, { method = "GET", body, timeoutMs = 20000, sign
     if (!response.ok) {
       let detail = data && (data.detail || data.message);
       if (detail && typeof detail !== "string") detail = JSON.stringify(detail);
-      throw new Error(detail || `Backend error (HTTP ${response.status}).`);
+      throw new Error(detail || `CodEra backend error (HTTP ${response.status}).`);
     }
     if (data === null) {
-      throw new Error("Backend returned an unexpected response. Check the backend terminal.");
+      throw new Error("The CodEra backend returned an unexpected response.");
     }
-    return data;
+    return { data, config };
+  } catch (error) {
+    if (error && error.apiConfig) throw error;
+    throw configError(error, config);
   } finally {
     clearTimeout(timer);
     if (signal) signal.removeEventListener("abort", forwardAbort);
   }
+}
+
+function responseFromError(error) {
+  const message = (error && error.message) || "Request failed.";
+  const config = (error && error.apiConfig) || null;
+  return {
+    ok: false,
+    error: config ? friendlyError(new Error(message), config) : message,
+    config,
+  };
 }
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
@@ -83,8 +197,8 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
 
   if (message.type === "codera:health") {
     requestJson("/health", { timeoutMs: HEALTH_TIMEOUT_MS })
-      .then((data) => sendResponse({ ok: true, data }))
-      .catch((error) => sendResponse({ ok: false, error: friendlyError(error) }));
+      .then(({ data, config }) => sendResponse({ ok: true, data, config }))
+      .catch((error) => sendResponse(responseFromError(error)));
     return true;
   }
 
@@ -94,15 +208,15 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       body: message.payload,
       timeoutMs: FEEDBACK_TIMEOUT_MS,
     })
-      .then((data) => sendResponse({ ok: true, data }))
-      .catch((error) => sendResponse({ ok: false, error: friendlyError(error) }));
+      .then(({ data, config }) => sendResponse({ ok: true, data, config }))
+      .catch((error) => sendResponse(responseFromError(error)));
     return true;
   }
 
   if (message.type === "codera:feedback-list") {
     requestJson("/feedback", { timeoutMs: FEEDBACK_TIMEOUT_MS })
-      .then((data) => sendResponse({ ok: true, data }))
-      .catch((error) => sendResponse({ ok: false, error: friendlyError(error) }));
+      .then(({ data, config }) => sendResponse({ ok: true, data, config }))
+      .catch((error) => sendResponse(responseFromError(error)));
     return true;
   }
 
@@ -112,8 +226,8 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       body: message.payload,
       timeoutMs: FEEDBACK_TIMEOUT_MS,
     })
-      .then((data) => sendResponse({ ok: true, data }))
-      .catch((error) => sendResponse({ ok: false, error: friendlyError(error) }));
+      .then(({ data, config }) => sendResponse({ ok: true, data, config }))
+      .catch((error) => sendResponse(responseFromError(error)));
     return true;
   }
 
@@ -123,8 +237,8 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       body: {},
       timeoutMs: 30000,
     })
-      .then((data) => sendResponse({ ok: true, data }))
-      .catch((error) => sendResponse({ ok: false, error: friendlyError(error) }));
+      .then(({ data, config }) => sendResponse({ ok: true, data, config }))
+      .catch((error) => sendResponse(responseFromError(error)));
     return true;
   }
 
@@ -167,7 +281,7 @@ chrome.runtime.onConnect.addListener((port) => {
       timeoutMs: REVIEW_TIMEOUT_MS,
       signal: controller.signal,
     })
-      .then((data) => {
+      .then(({ data }) => {
         try {
           port.postMessage({ type: "result", ok: true, data });
         } catch {
@@ -179,7 +293,7 @@ chrome.runtime.onConnect.addListener((port) => {
           port.postMessage({
             type: "result",
             ok: false,
-            error: friendlyError(error),
+            error: (error && error.message) || "Review failed.",
           });
         } catch {
           /* content script went away */

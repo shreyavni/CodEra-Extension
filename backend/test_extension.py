@@ -1,4 +1,5 @@
 import importlib.util
+import re
 import shutil
 import tempfile
 import unittest
@@ -28,12 +29,37 @@ class ExtensionPackageTests(unittest.TestCase):
     def test_manifest_metadata_and_permissions(self):
         manifest = package_extension.load_manifest()
         self.assertEqual(manifest["manifest_version"], 3)
+        self.assertEqual(manifest["version"], "1.2.0")
         self.assertLessEqual(len(manifest["description"]), 132)
         self.assertFalse(manifest.get("externally_connectable"))
         self.assertEqual(manifest.get("permissions"), ["storage"])
         self.assertEqual(manifest.get("background", {}).get("service_worker"), "background.js")
-        for host in ("https://github.com/*", "http://127.0.0.1:8000/*"):
+        for host in (
+            "https://github.com/*",
+            "http://127.0.0.1:8000/*",
+            "http://localhost:8000/*",
+        ):
             self.assertIn(host, manifest["host_permissions"])
+        self.assertTrue(
+            any(host.startswith("https://") and host.endswith("/*") for host in manifest["host_permissions"])
+        )
+        self.assertTrue(manifest.get("optional_host_permissions"))
+
+    def test_hosted_api_url_is_consistent_across_extension_files(self):
+        manifest = package_extension.load_manifest()
+        background_js = (EXTENSION_DIR / "background.js").read_text(encoding="utf-8")
+        popup_js = (EXTENSION_DIR / "popup.js").read_text(encoding="utf-8")
+        popup_html = (EXTENSION_DIR / "popup.html").read_text(encoding="utf-8")
+        hosted_urls = []
+        for source in (background_js, popup_js):
+            match = re.search(r'DEFAULT_HOSTED_API_BASE\s*=\s*"([^"]+)"', source)
+            self.assertIsNotNone(match)
+            hosted_urls.append(match.group(1))
+        self.assertEqual(hosted_urls[0], hosted_urls[1])
+        self.assertTrue(hosted_urls[0].startswith("https://"))
+        self.assertIn(f"{hosted_urls[0]}/*", manifest["host_permissions"])
+        self.assertIn(f"{hosted_urls[0]}/docs", popup_html)
+        self.assertIn(f'v{manifest["version"]}', popup_html)
 
     def test_manifest_referenced_files_exist(self):
         manifest = package_extension.load_manifest()
@@ -95,8 +121,40 @@ class ExtensionPackageTests(unittest.TestCase):
 
         self.assertIn("Confirm reject", content_js)
         self.assertIn("Reject (false positive or bad fix)", content_js)
-        self.assertIn("sandbox-verified fix", content_js.lower())
+        self.assertIn("verified fix", content_js.lower())
+        self.assertNotIn("sandbox-verified", content_js.lower())
         self.assertIn("chrome.storage.onChanged", content_js)
+
+    def test_hosted_byok_extension_wiring(self):
+        popup_html = (EXTENSION_DIR / "popup.html").read_text(encoding="utf-8")
+        popup_js = (EXTENSION_DIR / "popup.js").read_text(encoding="utf-8")
+        background_js = (EXTENSION_DIR / "background.js").read_text(encoding="utf-8")
+        content_js = (EXTENSION_DIR / "content.js").read_text(encoding="utf-8")
+
+        for element_id in ("apiBaseMode", "apiBaseCustom", "customApiBaseField"):
+            self.assertIn(f'id="{element_id}"', popup_html)
+        self.assertIn('<option value="hosted">Hosted (recommended)</option>', popup_html)
+        self.assertIn("never stored by the", popup_html)
+
+        self.assertIn("X-Codera-Client-Id", background_js)
+        self.assertIn("coderaClientId", background_js)
+        self.assertIn("crypto.randomUUID", background_js)
+        self.assertIn("DEFAULT_HOSTED_API_BASE", background_js)
+        self.assertIn("resolveApiConfig", background_js)
+
+        self.assertIn("DEFAULT_HOSTED_API_BASE", popup_js)
+        self.assertIn("resolveStoredApiConfig", popup_js)
+        self.assertIn("apiBaseMode", popup_js)
+        self.assertIn("ollamaTab", popup_js)
+        self.assertIn("downloadTextFile", popup_js)
+        self.assertIn("application/x-ndjson", popup_js)
+        self.assertIn("data.content", popup_js)
+
+        self.assertIn("apiKeys", content_js)
+        self.assertIn("keys sent per request", content_js)
+        self.assertIn("Provider keys never stored by CodEra", content_js)
+        self.assertNotIn("Local backend · 127.0.0.1:8000", content_js)
+        self.assertNotIn("Is it still running?", content_js)
 
     def test_build_zip_has_manifest_at_root(self):
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -131,6 +189,20 @@ class ExtensionPackageTests(unittest.TestCase):
         with zipfile.ZipFile(site_zip) as archive:
             self.assertIn("manifest.json", archive.namelist())
             self.assertEqual(archive.read("manifest.json"), (EXTENSION_DIR / "manifest.json").read_bytes())
+
+        # The site must describe the hosted BYOK flow rather than claim there are no servers.
+        self.assertIn("Hosted", index_html)
+        for stale in (
+            "There are no CodEra servers",
+            "Why do I need to run a local backend?",
+            "Start the local backend",
+            "Local-first",
+            "No cloud account",
+            "Local backend by design",
+        ):
+            self.assertNotIn(stale, index_html)
+        self.assertNotIn("no developer-operated servers", privacy_html)
+        self.assertIn("hosted", privacy_html.lower())
 
     def test_publish_site_download_removes_stale_versions(self):
         with tempfile.TemporaryDirectory() as temp_dir:

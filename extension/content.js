@@ -13,7 +13,7 @@
     "Indexing code with AST-aware embeddings…",
     "Running the security and bug-hunter agent…",
     "Cross-checking findings against repository context…",
-    "Generating fixes and verifying them in the sandbox…",
+    "Generating fixes and checking them for syntax and lint issues…",
     "Finalizing the review (large repos can take a few minutes)…",
   ];
 
@@ -90,7 +90,7 @@
       const timer = setTimeout(() => {
         if (settled) return;
         settled = true;
-        reject(new Error("Timed out waiting for the backend. Is it still running?"));
+        reject(new Error("Timed out waiting for the CodEra backend. Check your connection and try again."));
       }, timeoutMs);
 
       const finish = (callback) => {
@@ -458,8 +458,8 @@
           </div>
         </div>
         <footer class="panel-footer">
-          <span>Local backend · 127.0.0.1:8000</span>
-          <span>Keys stay in this browser</span>
+          <span>CodEra API · keys sent per request</span>
+          <span>Provider keys never stored by CodEra</span>
         </footer>
       </section>
     `;
@@ -609,6 +609,8 @@
         "provider",
         "apiKey",
         "geminiKey",
+        "apiKeys",
+        "apiBaseMode",
         "model",
         "githubToken",
         "postToGithub",
@@ -621,8 +623,21 @@
     }
 
     const provider = settings.provider || "gemini";
+    const backendMode = ["hosted", "local", "custom"].includes(settings.apiBaseMode)
+      ? settings.apiBaseMode
+      : "hosted";
+    if (provider === "ollama" && backendMode !== "local") {
+      showError(
+        "Ollama is only available with a local backend.\n\nOpen the CodEra popup, choose Gemini or Groq (or switch the connection to Local), and press Save."
+      );
+      return;
+    }
+    const providerKeys =
+      settings.apiKeys && typeof settings.apiKeys === "object" ? settings.apiKeys : {};
     const apiKey =
-      provider === "ollama" ? "" : String(settings.apiKey || settings.geminiKey || "").trim();
+      provider === "ollama"
+        ? ""
+        : String(providerKeys[provider] || settings.apiKey || settings.geminiKey || "").trim();
     if (provider !== "ollama" && !apiKey) {
       showError(
         `No API key saved for ${PROVIDER_LABELS[provider] || provider}.\n\nClick the CodEra icon in your browser toolbar, add your API key, and press Save.`
@@ -855,7 +870,7 @@
     );
     metaItems.push(
       summary.verified_fixes > 0
-        ? `${summary.verified_fixes} sandbox-verified ${summary.verified_fixes === 1 ? "fix" : "fixes"}`
+        ? `${summary.verified_fixes} verified ${summary.verified_fixes === 1 ? "fix" : "fixes"}`
         : "No verified fixes"
     );
     const duration = formatDuration(result.duration_ms);
@@ -952,7 +967,11 @@
     if (suggestedCode && comment.verification_status === "passed") {
       const fix = createElement("div", "fix");
       const fixHead = createElement("div", "fix-head");
-      fixHead.appendChild(createElement("span", "fix-head-label", "✓ Sandbox-verified fix"));
+      const fixLabel =
+        comment.verification_mode === "static"
+          ? "✓ Verified fix (static checks)"
+          : "✓ Verified fix";
+      fixHead.appendChild(createElement("span", "fix-head-label", fixLabel));
       const copyButton = createElement("button", "copy-btn", "Copy fix");
       copyButton.type = "button";
       copyButton.addEventListener("click", async () => {
@@ -971,7 +990,7 @@
       const withheld = createElement(
         "div",
         "withheld",
-        `AI fix withheld — sandbox verification: ${comment.verification_status || "unavailable"}`
+        `AI fix withheld — verification: ${comment.verification_status || "unavailable"}`
       );
       if (comment.verification_error) withheld.title = String(comment.verification_error);
       card.appendChild(withheld);
@@ -1084,9 +1103,9 @@
         paintDecision(nextDecision, false);
       } catch (error) {
         if (nextDecision === "accepted") {
-          status.textContent = "Accepted locally · feedback sync failed.";
+          status.textContent = "Accepted in this panel · feedback sync failed.";
         } else {
-          status.textContent = "Rejected locally · feedback sync failed.";
+          status.textContent = "Rejected in this panel · feedback sync failed.";
         }
         status.className = "decision-status is-error";
         status.title = (error && error.message) || "Could not reach the backend.";
@@ -1110,9 +1129,9 @@
       rejectButton.classList.add("is-confirming");
       const confidencePct = Math.round(confidenceValue * 100);
       const dpoNote = hasDpoPair
-        ? "Rejecting will prefer the original code over the sandbox-verified fix in DPO export."
+        ? "Rejecting will prefer the original code over the verified fix in DPO export."
         : "Rejecting will be saved as issue-level feedback.";
-      status.textContent = `Sandbox-verified fix with ${confidencePct}% confidence. ${dpoNote} Click “Confirm reject” to continue.`;
+      status.textContent = `Verified fix with ${confidencePct}% confidence. ${dpoNote} Click “Confirm reject” to continue.`;
       status.className = "decision-status is-warning";
       if (rejectConfirmTimer) clearTimeout(rejectConfirmTimer);
       rejectConfirmTimer = setTimeout(() => {

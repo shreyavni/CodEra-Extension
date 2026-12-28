@@ -7,6 +7,7 @@ from pathlib import Path
 
 import requests
 from github import Github, GithubException
+from runtime_config import hosted_mode
 
 logger = logging.getLogger("codera.github")
 
@@ -18,8 +19,23 @@ CODE_EXTENSIONS = {
 }
 MAX_FILE_BYTES = 40_000
 MAX_EXTRACTED_CHARS = int(os.getenv("CODERA_MAX_REPO_CHARS", "2500000"))
-MAX_ARCHIVE_BYTES = int(os.getenv("CODERA_MAX_ARCHIVE_MB", "30")) * 1024 * 1024
+HOSTED_MAX_ARCHIVE_MB = 15
+LOCAL_MAX_ARCHIVE_MB = 30
 ARCHIVE_DOWNLOAD_TIMEOUT = 60
+
+
+def max_archive_bytes() -> int:
+    """Caps the zipball download; hosted mode uses a smaller default to limit abuse."""
+    default_mb = HOSTED_MAX_ARCHIVE_MB if hosted_mode() else LOCAL_MAX_ARCHIVE_MB
+    try:
+        megabytes = int(os.getenv("CODERA_MAX_ARCHIVE_MB", str(default_mb)))
+    except (TypeError, ValueError):
+        megabytes = default_mb
+    return max(1, megabytes) * 1024 * 1024
+
+
+# Kept for backwards compatibility with callers/tests that read the constant.
+MAX_ARCHIVE_BYTES = max_archive_bytes()
 
 
 def parse_pr_url(pr_url: str) -> tuple[str, int]:
@@ -87,6 +103,7 @@ def _fetch_repo_files_via_archive(
     with tempfile.TemporaryDirectory(prefix="codera-repo-") as temp_dir:
         zip_path = Path(temp_dir) / "repo.zip"
         downloaded = 0
+        archive_limit = max_archive_bytes()
         with requests.get(
             url,
             headers=headers,
@@ -100,7 +117,7 @@ def _fetch_repo_files_via_archive(
                     if not chunk:
                         continue
                     downloaded += len(chunk)
-                    if downloaded > MAX_ARCHIVE_BYTES:
+                    if downloaded > archive_limit:
                         raise ValueError("Repository archive exceeded the configured size limit.")
                     archive_file.write(chunk)
         return _extract_archive_repo_files(zip_path, changed_paths, max_rag_files)
@@ -225,11 +242,16 @@ def _inline_body(comment: dict) -> str:
     )
     suggested_code = (comment.get("suggested_code") or "").strip("\r\n")
     if suggested_code and comment.get("verification_status") == "passed":
-        body += f"\n\n**Suggested fix (sandbox-verified):**\n```suggestion\n{suggested_code}\n```"
+        label = (
+            "verified with static checks"
+            if comment.get("verification_mode") == "static"
+            else "verified"
+        )
+        body += f"\n\n**Suggested fix ({label}):**\n```suggestion\n{suggested_code}\n```"
     elif suggested_code:
         status = comment.get("verification_status") or "unavailable"
         body += (
-            f"\n\n> ⚠️ An AI fix was generated but withheld because sandbox verification "
+            f"\n\n> ⚠️ An AI fix was generated but withheld because verification "
             f"did not pass (`{status}`)."
         )
     return body
@@ -273,7 +295,7 @@ def post_pr_review(pr, comments: list[dict]) -> dict:
                 if suggested_code and comment.get("verification_status") == "passed":
                     lines.append(f"\n```suggestion\n{suggested_code}\n```")
                 elif suggested_code:
-                    lines.append("  \n  _AI fix withheld (sandbox verification did not pass)._")
+                    lines.append("  \n  _AI fix withheld (verification did not pass)._")
             pr.create_issue_comment("\n".join(lines))
             return {"posted": True, "mode": "summary_fallback", "reason": "Inline line rejected (422)."}
 

@@ -18,15 +18,15 @@
                     <p>AI PR Review Agent</p>
                 </div>
             </div>
-            <span class="version-badge">v1.1.0</span>
+            <span class="version-badge">v1.2.0</span>
         </header>
 
         <section class="status-card" id="backendCard" aria-live="polite">
             <div class="status-main">
                 <span class="status-dot" id="backendDot" aria-hidden="true"></span>
                 <div class="status-text">
-                    <strong id="backendTitle">Checking backend…</strong>
-                    <span id="backendSub">http://127.0.0.1:8000</span>
+                    <strong id="backendTitle">Checking CodEra API…</strong>
+                    <span id="backendSub">Hosted HTTPS API</span>
                 </div>
             </div>
             <button type="button" class="status-refresh" id="refreshHealth" title="Recheck backend connection"
@@ -38,11 +38,7 @@
                 </svg>
             </button>
         </section>
-        <div class="backend-hint" id="backendHint" hidden>
-            Start the backend from the repo root:
-            <code>cd backend</code>
-            <code>.\venv312\Scripts\python.exe -m uvicorn main:app --host 127.0.0.1 --port 8000</code>
-        </div>
+        <div class="backend-hint" id="backendHint" hidden></div>
 
         <nav class="popup-tabs" role="tablist" aria-label="CodEra panels">
             <button type="button" class="popup-tab" id="tabSettings" role="tab" aria-selected="true"
@@ -52,84 +48,114 @@
         </nav>
 
         <div class="tab-panel" id="panelSettings" role="tabpanel" aria-labelledby="tabSettings">
-        <form id="settingsForm" novalidate>
-            <section class="section">
-                <div class="section-head">
-                    <h2>AI Provider</h2>
-                    <a id="providerKeyLink" class="link" href="https://aistudio.google.com/app/apikey" target="_blank"
-                        rel="noopener noreferrer">Get free key ↗</a>
-                </div>
-
-                <div class="provider-tabs" role="radiogroup" aria-label="AI provider">
-                    <button type="button" class="provider-tab" data-provider="gemini" role="radio"
-                        aria-checked="true">Gemini</button>
-                    <button type="button" class="provider-tab" data-provider="groq" role="radio"
-                        aria-checked="false">Groq</button>
-                    <button type="button" class="provider-tab" data-provider="ollama" role="radio"
-                        aria-checked="false">Ollama</button>
-                </div>
-                <input type="hidden" id="provider" value="gemini" />
-                <p class="field-hint provider-hint" id="providerHint">Google Gemini free tier · recommended default</p>
-
-                <div class="field" id="apiKeyField">
-                    <label for="apiKey" id="apiKeyLabel">Gemini API key</label>
-                    <div class="input-group">
-                        <input id="apiKey" type="password" placeholder="AIza..." autocomplete="off"
-                            spellcheck="false" />
-                        <button type="button" class="input-toggle" id="toggleApiKey"
-                            aria-label="Show API key">Show</button>
+            <form id="settingsForm" novalidate>
+                <section class="section">
+                    <div class="section-head">
+                        <h2>Backend</h2>
+                        <span class="field-hint">Hosted HTTPS or local</span>
                     </div>
-                </div>
 
-                <div class="field">
-                    <label for="model">Model override <span class="optional">optional</span></label>
-                    <input id="model" type="text" list="modelOptions" placeholder="Default: gemini-3.5-flash"
-                        autocomplete="off" spellcheck="false" />
-                    <datalist id="modelOptions"></datalist>
-                </div>
-            </section>
+                    <div class="field">
+                        <label for="apiBaseMode">Connection</label>
+                        <select id="apiBaseMode">
+                            <option value="hosted">Hosted (recommended)</option>
+                            <option value="local">Local (127.0.0.1:8000)</option>
+                            <option value="custom">Custom URL</option>
+                        </select>
+                        <p class="field-hint" id="apiBaseHint">Reviews go to the hosted CodEra API over HTTPS. Your
+                            provider key is sent only for your review request and is never stored by the backend.</p>
+                    </div>
 
-            <section class="section">
-                <div class="section-head">
-                    <h2>GitHub</h2>
-                    <a class="link"
-                        href="https://github.com/settings/tokens/new?scopes=repo&description=CodEra%20PR%20Reviewer"
-                        target="_blank" rel="noopener noreferrer">Create token ↗</a>
-                </div>
-
-                <div class="field">
-                    <label for="githubToken">Personal access token <span class="optional">optional</span></label>
-                    <div class="input-group">
-                        <input id="githubToken" type="password" placeholder="ghp_... or github_pat_..."
+                    <div class="field" id="customApiBaseField" hidden>
+                        <label for="apiBaseCustom">Custom backend URL</label>
+                        <input id="apiBaseCustom" type="text" placeholder="https://your-codera-backend.example.com"
                             autocomplete="off" spellcheck="false" />
-                        <button type="button" class="input-toggle" id="toggleGithubToken"
-                            aria-label="Show GitHub token">Show</button>
+                        <p class="field-hint">HTTPS URL of a self-hosted CodEra backend. Local HTTP endpoints are
+                            allowed.</p>
                     </div>
-                    <p class="field-hint">Needed for private repositories and posting reviews to GitHub.</p>
+                </section>
+
+                <section class="section">
+                    <div class="section-head">
+                        <h2>AI Provider</h2>
+                        <a id="providerKeyLink" class="link" href="https://aistudio.google.com/app/apikey"
+                            target="_blank" rel="noopener noreferrer">Get free key ↗</a>
+                    </div>
+
+                    <div class="provider-tabs" role="radiogroup" aria-label="AI provider">
+                        <button type="button" class="provider-tab" data-provider="gemini" role="radio"
+                            aria-checked="true">Gemini</button>
+                        <button type="button" class="provider-tab" data-provider="groq" role="radio"
+                            aria-checked="false">Groq</button>
+                        <button type="button" class="provider-tab" data-provider="ollama" role="radio"
+                            aria-checked="false" hidden>Ollama</button>
+                    </div>
+                    <input type="hidden" id="provider" value="gemini" />
+                    <p class="field-hint provider-hint" id="providerHint">Google Gemini free tier · recommended
+                        default</p>
+
+                    <div class="field" id="apiKeyField">
+                        <label for="apiKey" id="apiKeyLabel">Gemini API key</label>
+                        <div class="input-group">
+                            <input id="apiKey" type="password" placeholder="AIza..." autocomplete="off"
+                                spellcheck="false" />
+                            <button type="button" class="input-toggle" id="toggleApiKey"
+                                aria-label="Show API key">Show</button>
+                        </div>
+                        <p class="field-hint">Stored in Chrome local storage and sent per request — never saved by the
+                            CodEra backend.</p>
+                    </div>
+
+                    <div class="field">
+                        <label for="model">Model override <span class="optional">optional</span></label>
+                        <input id="model" type="text" list="modelOptions"
+                            placeholder="Default: gemini-3.5-flash" autocomplete="off" spellcheck="false" />
+                        <datalist id="modelOptions"></datalist>
+                    </div>
+                </section>
+
+                <section class="section">
+                    <div class="section-head">
+                        <h2>GitHub</h2>
+                        <a class="link"
+                            href="https://github.com/settings/tokens/new?scopes=repo&description=CodEra%20PR%20Reviewer"
+                            target="_blank" rel="noopener noreferrer">Create token ↗</a>
+                    </div>
+
+                    <div class="field">
+                        <label for="githubToken">Personal access token <span class="optional">optional</span></label>
+                        <div class="input-group">
+                            <input id="githubToken" type="password" placeholder="ghp_... or github_pat_..."
+                                autocomplete="off" spellcheck="false" />
+                            <button type="button" class="input-toggle" id="toggleGithubToken"
+                                aria-label="Show GitHub token">Show</button>
+                        </div>
+                        <p class="field-hint">Needed for private repositories and posting reviews to GitHub. Sent only
+                            with your review request.</p>
+                    </div>
+
+                    <label class="toggle-row" for="postToGithub">
+                        <span class="toggle-copy">
+                            <span class="toggle-title">Post comments to GitHub</span>
+                            <span class="toggle-desc">Publish verified inline comments (requires a token).</span>
+                        </span>
+                        <input id="postToGithub" type="checkbox" class="switch" />
+                    </label>
+
+                    <label class="toggle-row" for="includeStyleTips">
+                        <span class="toggle-copy">
+                            <span class="toggle-title">Include code-quality suggestions</span>
+                            <span class="toggle-desc">Also flag readability and maintainability improvements.</span>
+                        </span>
+                        <input id="includeStyleTips" type="checkbox" class="switch" />
+                    </label>
+                </section>
+
+                <div class="save-bar">
+                    <div class="form-status" id="status" role="status" aria-live="polite"></div>
+                    <button type="submit" class="btn-save" id="saveBtn">Save settings</button>
                 </div>
-
-                <label class="toggle-row" for="postToGithub">
-                    <span class="toggle-copy">
-                        <span class="toggle-title">Post comments to GitHub</span>
-                        <span class="toggle-desc">Publish verified inline comments (requires a token).</span>
-                    </span>
-                    <input id="postToGithub" type="checkbox" class="switch" />
-                </label>
-
-                <label class="toggle-row" for="includeStyleTips">
-                    <span class="toggle-copy">
-                        <span class="toggle-title">Include code-quality suggestions</span>
-                        <span class="toggle-desc">Also flag readability and maintainability improvements.</span>
-                    </span>
-                    <input id="includeStyleTips" type="checkbox" class="switch" />
-                </label>
-            </section>
-
-            <div class="save-bar">
-                <div class="form-status" id="status" role="status" aria-live="polite"></div>
-                <button type="submit" class="btn-save" id="saveBtn">Save settings</button>
-            </div>
-        </form>
+            </form>
         </div>
 
         <div class="tab-panel" id="panelFeedback" role="tabpanel" aria-labelledby="tabFeedback" hidden>
@@ -141,8 +167,8 @@
                     </button>
                 </div>
                 <p class="feedback-intro">
-                    Your decisions train the local DPO dataset. <strong>Accept</strong> prefers the suggested
-                    fix; <strong>Reject</strong> (false positive or bad fix) prefers the original code.
+                    Your decisions are stored per installation on the CodEra backend and power your exportable DPO
+                    dataset. <strong>Accept</strong> prefers the suggested fix; <strong>Reject</strong> (false positive or bad fix) prefers the original code.
                 </p>
 
                 <div class="stats-grid" aria-label="Feedback totals">
@@ -180,9 +206,10 @@
         <footer class="app-footer">
             <span>Open any GitHub PR, then click the <strong>CodEra</strong> button at the bottom-right.</span>
             <div class="footer-links">
-                <a href="http://127.0.0.1:8000/docs" target="_blank" rel="noopener noreferrer">API docs</a>
+                <a id="apiDocsLink" href="https://shreyavni-codera-backend.hf.space/docs" target="_blank"
+                    rel="noopener noreferrer">API docs</a>
                 <span>·</span>
-                <a href="https://github.com/shreyavni/CodEra-Extension/blob/main/docs/PRIVACY.md" target="_blank"
+                <a href="https://shreyavni.github.io/CodEra-Extension/privacy.html" target="_blank"
                     rel="noopener noreferrer">Privacy</a>
                 <span>·</span>
                 <a href="https://github.com/shreyavni/CodEra-Extension" target="_blank"

@@ -8,6 +8,8 @@ import threading
 from collections import Counter
 from pathlib import Path
 
+from runtime_config import hosted_mode
+
 logger = logging.getLogger("codera.sandbox")
 
 SANDBOX_TIMEOUT_SECONDS = int(os.getenv("SANDBOX_TIMEOUT_SECONDS", "180"))
@@ -227,11 +229,14 @@ def _verify_python_workspace(
     filename: str,
     python_executable: Path,
     original_content: str | None = None,
+    run_tests: bool = True,
 ) -> dict:
+    verification_mode = "sandbox" if run_tests else "static"
     commands = [
         [str(python_executable), "-m", "py_compile", filename],
-        [str(python_executable), "-m", "pytest", "-q", "."],
     ]
+    if run_tests:
+        commands.append([str(python_executable), "-m", "pytest", "-q", "."])
     outputs = []
     for command in commands:
         result = _run_command(command, workspace)
@@ -247,6 +252,7 @@ def _verify_python_workspace(
                 "verification_error": "\n".join(outputs)[-2000:] or (
                     f"Verification exited with code {result.returncode}."
                 ),
+                "verification_mode": verification_mode,
             }
 
     if original_content is not None:
@@ -257,8 +263,16 @@ def _verify_python_workspace(
             original_content,
         )
         if introduced:
-            return {"verification_status": "failed", "verification_error": lint_error}
-        return {"verification_status": "passed", "verification_error": ""}
+            return {
+                "verification_status": "failed",
+                "verification_error": lint_error,
+                "verification_mode": verification_mode,
+            }
+        return {
+            "verification_status": "passed",
+            "verification_error": "",
+            "verification_mode": verification_mode,
+        }
 
     # Legacy single-pass lint (kept for backwards-compatible direct callers/tests).
     result = _run_command(
@@ -274,8 +288,13 @@ def _verify_python_workspace(
             "verification_error": "\n".join(outputs)[-2000:] or (
                 f"Verification exited with code {result.returncode}."
             ),
+            "verification_mode": verification_mode,
         }
-    return {"verification_status": "passed", "verification_error": ""}
+    return {
+        "verification_status": "passed",
+        "verification_error": "",
+        "verification_mode": verification_mode,
+    }
 
 
 def _node_syntax_check(filename: str, patched_content: str) -> dict | None:
@@ -301,11 +320,16 @@ def _node_syntax_check(filename: str, patched_content: str) -> dict | None:
             logger.debug("Node syntax check unavailable for %s: %s", filename, exc)
             return None
     if result.returncode == 0:
-        return {"verification_status": "passed", "verification_error": ""}
+        return {
+            "verification_status": "passed",
+            "verification_error": "",
+            "verification_mode": "static",
+        }
     error = (result.stderr or result.stdout or "Node reported a syntax error.").strip()
     return {
         "verification_status": "failed",
         "verification_error": f"Node syntax check failed for {filename}:\n{error[-1500:]}",
+        "verification_mode": "static",
     }
 
 
@@ -323,13 +347,19 @@ def _verify_non_python_syntax(filename: str, patched_content: str) -> dict:
                 f"No syntax verifier is available for {filename} on this machine "
                 "(only Python supports pytest execution)."
             ),
+            "verification_mode": "static",
         }
     if has_errors:
         return {
             "verification_status": "failed",
             "verification_error": f"Tree-sitter reported a syntax error in the patched {filename}.",
+            "verification_mode": "static",
         }
-    return {"verification_status": "passed", "verification_error": ""}
+    return {
+        "verification_status": "passed",
+        "verification_error": "",
+        "verification_mode": "static",
+    }
 
 
 def verify_suggested_code(
@@ -344,6 +374,7 @@ def verify_suggested_code(
         return {
             "verification_status": "not_required",
             "verification_error": "",
+            "verification_mode": "none",
         }
 
     original_lines = original_content.splitlines()
@@ -354,6 +385,7 @@ def verify_suggested_code(
         return {
             "verification_status": "failed",
             "verification_error": "Suggested code is identical to the original line (no-op fix).",
+            "verification_mode": "none",
         }
 
     try:
@@ -361,7 +393,11 @@ def verify_suggested_code(
             original_content, line_number, suggested_code
         )
     except ValueError as exc:
-        return {"verification_status": "failed", "verification_error": str(exc)}
+        return {
+            "verification_status": "failed",
+            "verification_error": str(exc),
+            "verification_mode": "none",
+        }
 
     patched_files = [
         {
@@ -383,6 +419,16 @@ def verify_suggested_code(
         workspace = Path(temp_dir)
         try:
             _materialize_workspace(workspace, patched_files, repo_files)
+            if hosted_mode():
+                # Hosted mode only runs static checks (compile + Ruff diff); it
+                # never creates a venv or executes repository tests.
+                return _verify_python_workspace(
+                    workspace,
+                    filename,
+                    Path(sys.executable),
+                    original_content=original_content,
+                    run_tests=False,
+                )
             python_executable = _get_shared_python_executable()
             return _verify_python_workspace(
                 workspace,
@@ -394,6 +440,7 @@ def verify_suggested_code(
             return {
                 "verification_status": "unavailable",
                 "verification_error": "Python executable was not found.",
+                "verification_mode": "static" if hosted_mode() else "sandbox",
             }
         except subprocess.TimeoutExpired:
             return {
@@ -401,16 +448,19 @@ def verify_suggested_code(
                 "verification_error": (
                     f"Sandbox verification exceeded {SANDBOX_TIMEOUT_SECONDS} seconds."
                 ),
+                "verification_mode": "static" if hosted_mode() else "sandbox",
             }
         except RuntimeError as exc:
             return {
                 "verification_status": "unavailable",
                 "verification_error": str(exc),
+                "verification_mode": "static" if hosted_mode() else "sandbox",
             }
         except ValueError as exc:
             return {
                 "verification_status": "failed",
                 "verification_error": str(exc),
+                "verification_mode": "static" if hosted_mode() else "sandbox",
             }
 
 
@@ -430,6 +480,7 @@ def verify_suggested_comments(
         if not suggested_code:
             updated["verification_status"] = "not_required"
             updated["verification_error"] = ""
+            updated["verification_mode"] = "none"
             verified_comments.append(updated)
             continue
 
@@ -441,6 +492,7 @@ def verify_suggested_comments(
                 f"Original content was unavailable for {updated['filename']}; "
                 "suggestion could not be verified."
             )
+            updated["verification_mode"] = "static" if hosted_mode() else "sandbox"
             verified_comments.append(updated)
             continue
 

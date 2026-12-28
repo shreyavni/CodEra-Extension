@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "name": "CodEra — AI PR Review Agent",
   "short_name": "CodEra",
-  "version": "1.1.0",
-  "description": "AI code review for GitHub PRs with repo-aware context, sandbox-verified fixes, and accept/reject feedback.",
+  "version": "1.2.0",
+  "description": "AI code review for GitHub PRs with repo-aware context, verified fixes, and accept/reject feedback.",
   "minimum_chrome_version": "116",
   "homepage_url": "https://shreyavni.github.io/CodEra-Extension/",
   "icons": {
@@ -28,8 +28,14 @@
   "permissions": ["storage"],
   "host_permissions": [
     "https://github.com/*",
+    "https://shreyavni-codera-backend.hf.space/*",
     "http://127.0.0.1:8000/*",
     "http://localhost:8000/*"
+  ],
+  "optional_host_permissions": [
+    "https://*/*",
+    "http://127.0.0.1/*",
+    "http://localhost/*"
   ],
   "content_scripts": [
     {

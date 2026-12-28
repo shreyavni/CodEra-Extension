@@ -91,7 +91,8 @@ body::-webkit-scrollbar-thumb {
 }
 
 button,
-input {
+input,
+select {
     font-family: inherit;
 }
 
@@ -267,6 +268,11 @@ input {
     border-radius: 4px;
 }
 
+.backend-hint strong {
+    color: var(--text-strong);
+    font-weight: 600;
+}
+
 /* Popup tabs */
 
 .popup-tabs {
@@ -432,12 +438,14 @@ form {
 }
 
 .field > input[type="text"],
-.field > input[type="password"] {
+.field > input[type="password"],
+.field > select {
     width: 100%;
 }
 
 input[type="text"],
-input[type="password"] {
+input[type="password"],
+select {
     display: block;
     width: 100%;
     padding: 8px 10px;
@@ -450,6 +458,10 @@ input[type="password"] {
     transition: border-color 0.12s ease, box-shadow 0.12s ease;
 }
 
+select {
+    cursor: pointer;
+}
+
 input[type="text"]::placeholder,
 input[type="password"]::placeholder {
     color: var(--muted);
@@ -457,7 +469,8 @@ input[type="password"]::placeholder {
 }
 
 input[type="text"]:focus,
-input[type="password"]:focus {
+input[type="password"]:focus,
+select:focus {
     border-color: var(--accent);
     box-shadow: 0 0 0 3px var(--accent-soft);
 }

@@ -1,3 +1,4 @@
+import json
 import os
 import tempfile
 import unittest
@@ -11,6 +12,16 @@ from fastapi.testclient import TestClient
 class ApiTests(unittest.TestCase):
     def setUp(self):
         self.client = TestClient(main.app)
+        main._RATE_LIMITER.reset()
+
+    def _empty_pr_data(self):
+        return {
+            "pr": object(),
+            "repo_name": "owner/repo",
+            "pr_number": 1,
+            "changed_files": [],
+            "repo_files": [],
+        }
 
     def test_root_redirects_to_docs(self):
         response = self.client.get("/", follow_redirects=False)
@@ -22,11 +33,24 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 204)
 
     def test_health(self):
-        response = self.client.get("/health")
+        with patch.dict(os.environ, {"CODERA_HOSTED_MODE": "false"}):
+            response = self.client.get("/health")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["status"], "ok")
         self.assertIn("ollama", response.json()["providers"])
+        self.assertFalse(response.json()["hosted"])
+        self.assertEqual(response.json()["verification"], "sandbox")
         self.assertEqual(response.json()["version"], main.app.version)
+
+    def test_health_in_hosted_mode_hides_ollama_and_reports_static_verification(self):
+        with patch.dict(os.environ, {"CODERA_HOSTED_MODE": "true"}):
+            response = self.client.get("/health")
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertEqual(body["providers"], ["gemini", "groq"])
+        self.assertTrue(body["hosted"])
+        self.assertEqual(body["verification"], "static")
+        self.assertEqual(body["version"], "1.2.0")
 
     def test_review_requires_api_key_for_gemini_and_groq(self):
         with patch.dict(os.environ, {"GEMINI_API_KEY": "", "GROQ_API_KEY": ""}):
@@ -77,12 +101,34 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(body["summary"]["total"], 1)
         self.assertEqual(body["summary"]["by_severity"]["high"], 1)
         self.assertEqual(body["provider"], "groq")
+        self.assertEqual(body["verification"], "sandbox")
         self.assertIsInstance(body["duration_ms"], int)
         self.assertGreaterEqual(body["duration_ms"], 0)
         self.assertEqual(pipeline.call_args.kwargs["provider"], "groq")
         self.assertEqual(pipeline.call_args.kwargs["api_key"], "gsk_test")
         self.assertEqual(pipeline.call_args.kwargs["model"], "llama-test")
         fetch.assert_called_once()
+
+    def test_review_redacts_provider_key_and_github_token_from_errors(self):
+        with patch.object(
+            main,
+            "fetch_pr_data",
+            side_effect=RuntimeError("upstream failed for secret-gemini-key and ghp_secret_token"),
+        ) as fetch:
+            response = self.client.post(
+                "/review",
+                json={
+                    "pr_url": "https://github.com/owner/repo/pull/1",
+                    "provider": "gemini",
+                    "api_key": "secret-gemini-key",
+                    "github_token": "ghp_secret_token",
+                },
+            )
+        fetch.assert_called_once()
+        self.assertEqual(response.status_code, 502)
+        self.assertNotIn("secret-gemini-key", response.text)
+        self.assertNotIn("ghp_secret_token", response.text)
+        self.assertIn("[redacted]", response.text)
 
     def test_review_maps_llm_error_to_502(self):
         pr_data = {
@@ -222,6 +268,279 @@ class ApiTests(unittest.TestCase):
                 self.assertEqual(deleted.status_code, 200)
                 self.assertTrue(deleted.json()["removed"])
                 self.assertEqual(self.client.get("/feedback/stats").json()["total"], 0)
+
+    def test_hosted_mode_requires_valid_client_id_header(self):
+        env = {"CODERA_HOSTED_MODE": "true"}
+        with patch.dict(os.environ, env):
+            missing = self.client.get("/feedback/stats")
+            invalid = self.client.get("/feedback/stats", headers={"X-Codera-Client-Id": "x"})
+            invalid_chars = self.client.get(
+                "/feedback/stats",
+                headers={"X-Codera-Client-Id": "client id with spaces"},
+            )
+        self.assertEqual(missing.status_code, 400)
+        self.assertIn("X-Codera-Client-Id", missing.json()["detail"])
+        self.assertEqual(invalid.status_code, 400)
+        self.assertEqual(invalid_chars.status_code, 400)
+
+    def test_hosted_mode_rejects_ollama(self):
+        with patch.dict(os.environ, {"CODERA_HOSTED_MODE": "true"}):
+            response = self.client.post(
+                "/review",
+                headers={"X-Codera-Client-Id": "client-hosted-1"},
+                json={
+                    "pr_url": "https://github.com/owner/repo/pull/1",
+                    "provider": "ollama",
+                },
+            )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("Ollama", response.json()["detail"])
+
+    def test_hosted_mode_requires_request_key_and_ignores_server_env_key(self):
+        with (
+            patch.dict(
+                os.environ,
+                {
+                    "CODERA_HOSTED_MODE": "true",
+                    "GEMINI_API_KEY": "server-secret-should-not-be-used",
+                },
+            ),
+            patch.object(main, "fetch_pr_data") as fetch,
+        ):
+            missing_key = self.client.post(
+                "/review",
+                headers={"X-Codera-Client-Id": "client-hosted-2"},
+                json={
+                    "pr_url": "https://github.com/owner/repo/pull/1",
+                    "provider": "gemini",
+                },
+            )
+        self.assertEqual(missing_key.status_code, 400)
+        self.assertIn("API key", missing_key.json()["detail"])
+        fetch.assert_not_called()
+
+    def test_hosted_mode_review_forwards_user_byok_key(self):
+        with (
+            patch.dict(
+                os.environ,
+                {
+                    "CODERA_HOSTED_MODE": "true",
+                    "GEMINI_API_KEY": "server-secret-should-not-be-used",
+                },
+            ),
+            patch.object(main, "fetch_pr_data", return_value=self._empty_pr_data()) as fetch,
+            patch.object(main, "run_full_review_pipeline", return_value=[]) as pipeline,
+        ):
+            response = self.client.post(
+                "/review",
+                headers={"X-Codera-Client-Id": "client-hosted-3"},
+                json={
+                    "pr_url": "https://github.com/owner/repo/pull/1",
+                    "provider": "gemini",
+                    "api_key": "user-gemini-key",
+                },
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(pipeline.call_args.kwargs["api_key"], "user-gemini-key")
+        fetch.assert_called_once()
+
+    def test_review_rejects_non_github_pr_urls(self):
+        bad_urls = [
+            "https://evil.example/owner/repo/pull/1",
+            "http://github.com/owner/repo/pull/1",
+            "https://github.com/owner/repo/issues/1",
+            "https://github.com/owner/repo/pull/not-a-number",
+        ]
+        with patch.object(main, "fetch_pr_data") as fetch:
+            for pr_url in bad_urls:
+                response = self.client.post(
+                    "/review",
+                    headers={"X-Codera-Client-Id": "client-url-check"},
+                    json={"pr_url": pr_url, "provider": "gemini", "api_key": "key"},
+                )
+                self.assertEqual(response.status_code, 400, pr_url)
+        fetch.assert_not_called()
+
+    def test_request_size_limit_returns_413(self):
+        with patch.dict(
+            os.environ,
+            {"CODERA_MAX_REQUEST_BYTES": "1024", "FEEDBACK_LOG_PATH": ""},
+        ):
+            response = self.client.post(
+                "/feedback",
+                json={
+                    "pr_url": "https://github.com/a/b/pull/1",
+                    "filename": "app.py",
+                    "line": 1,
+                    "decision": "accepted",
+                    "comment": "x" * 2000,
+                },
+            )
+        self.assertEqual(response.status_code, 413)
+        self.assertIn("exceeds", response.json()["detail"])
+
+    def test_feedback_rate_limit_per_client(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "preferences.jsonl"
+            payload = {
+                "pr_url": "https://github.com/a/b/pull/1",
+                "filename": "app.py",
+                "line": 1,
+                "decision": "accepted",
+                "comment": "Good catch",
+            }
+            with patch.dict(
+                os.environ,
+                {
+                    "FEEDBACK_LOG_PATH": str(path),
+                    "CODERA_RATE_LIMIT_FEEDBACK": "1",
+                    "CODERA_RATE_LIMIT_WINDOW_SECONDS": "60",
+                },
+            ):
+                headers = {"X-Codera-Client-Id": "client-rate-limit"}
+                first = self.client.post("/feedback", headers=headers, json=payload)
+                second = self.client.post("/feedback", headers=headers, json=payload)
+                other_client = self.client.post(
+                    "/feedback",
+                    headers={"X-Codera-Client-Id": "client-rate-other"},
+                    json={**payload, "line": 2, "comment": "Other finding"},
+                )
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(second.status_code, 429)
+        self.assertIn("Retry-After", second.headers)
+        self.assertEqual(other_client.status_code, 200)
+
+    def test_hosted_rate_limit_applies_per_ip_across_client_ids(self):
+        payload = {
+            "pr_url": "https://github.com/a/b/pull/1",
+            "filename": "app.py",
+            "line": 1,
+            "decision": "accepted",
+            "comment": "Good catch",
+        }
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "preferences.jsonl"
+            with patch.dict(
+                os.environ,
+                {
+                    "CODERA_HOSTED_MODE": "true",
+                    "FEEDBACK_LOG_PATH": str(path),
+                    "CODERA_RATE_LIMIT_FEEDBACK": "1",
+                    "CODERA_RATE_LIMIT_WINDOW_SECONDS": "60",
+                },
+            ):
+                first = self.client.post(
+                    "/feedback",
+                    headers={
+                        "X-Codera-Client-Id": "client-ip-one",
+                        "X-Forwarded-For": "203.0.113.9",
+                    },
+                    json=payload,
+                )
+                second = self.client.post(
+                    "/feedback",
+                    headers={
+                        "X-Codera-Client-Id": "client-ip-two",
+                        "X-Forwarded-For": "203.0.113.9",
+                    },
+                    json={**payload, "line": 2, "comment": "Second finding"},
+                )
+                other_ip = self.client.post(
+                    "/feedback",
+                    headers={
+                        "X-Codera-Client-Id": "client-ip-three",
+                        "X-Forwarded-For": "203.0.113.10",
+                    },
+                    json={**payload, "line": 3, "comment": "Third finding"},
+                )
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(second.status_code, 429)
+        self.assertEqual(other_ip.status_code, 200)
+
+    def test_concurrent_review_limit_returns_429(self):
+        with (
+            patch.dict(os.environ, {"CODERA_MAX_CONCURRENT_REVIEWS": "1"}),
+            main._review_slot(),
+            self.assertRaises(main.HTTPException) as caught,
+            main._review_slot(),
+        ):
+            pass
+        self.assertEqual(caught.exception.status_code, 429)
+
+    def test_hosted_feedback_and_dpo_are_isolated_per_client(self):
+        payload = {
+            "pr_url": "https://github.com/a/b/pull/1",
+            "filename": "app.py",
+            "line": 3,
+            "decision": "accepted",
+            "comment": "Alpha finding",
+            "suggested_code": "x = 2",
+            "original_code": "x = 1",
+            "severity": "high",
+            "category": "logic",
+        }
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "preferences.jsonl"
+            with patch.dict(
+                os.environ,
+                {"FEEDBACK_LOG_PATH": str(path), "CODERA_HOSTED_MODE": "true"},
+            ):
+                alpha = {"X-Codera-Client-Id": "client-alpha-http"}
+                beta = {"X-Codera-Client-Id": "client-beta-http"}
+                self.assertEqual(
+                    self.client.post("/feedback", headers=alpha, json=payload).status_code,
+                    200,
+                )
+                self.assertEqual(
+                    self.client.post(
+                        "/feedback",
+                        headers=beta,
+                        json={
+                            **payload,
+                            "line": 9,
+                            "decision": "rejected",
+                            "comment": "Beta finding",
+                        },
+                    ).status_code,
+                    200,
+                )
+
+                alpha_stats = self.client.get("/feedback/stats", headers=alpha).json()
+                beta_stats = self.client.get("/feedback/stats", headers=beta).json()
+                alpha_overview = self.client.get("/feedback", headers=alpha).json()
+                alpha_export = self.client.post("/feedback/export-dpo", headers=alpha).json()
+                beta_export = self.client.post("/feedback/export-dpo", headers=beta).json()
+
+                deleted = self.client.request(
+                    "DELETE",
+                    "/feedback",
+                    headers=alpha,
+                    json={
+                        "pr_url": payload["pr_url"],
+                        "filename": payload["filename"],
+                        "line": payload["line"],
+                        "category": payload["category"],
+                        "comment": payload["comment"],
+                    },
+                )
+                beta_after = self.client.get("/feedback/stats", headers=beta).json()
+
+            self.assertEqual(alpha_stats["total"], 1)
+            self.assertEqual(alpha_stats["accepted"], 1)
+            self.assertEqual(beta_stats["total"], 1)
+            self.assertEqual(beta_stats["rejected"], 1)
+            self.assertEqual(alpha_overview["total_items"], 1)
+            self.assertEqual(alpha_overview["items"][0]["comment"], "Alpha finding")
+            self.assertEqual(alpha_export["filename"], "codera-dpo-dataset.jsonl")
+            self.assertEqual(alpha_export["exported"], 1)
+            self.assertEqual(beta_export["exported"], 1)
+            alpha_row = json.loads(alpha_export["content"])
+            beta_row = json.loads(beta_export["content"])
+            self.assertEqual(alpha_row["chosen"], "x = 2")
+            self.assertEqual(beta_row["chosen"], "x = 1")
+            self.assertTrue(deleted.json()["removed"])
+            self.assertEqual(deleted.json()["remaining"], 0)
+            self.assertEqual(beta_after["total"], 1)
 
 
 if __name__ == "__main__":

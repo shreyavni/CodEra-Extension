@@ -84,7 +84,7 @@ if __name__ == "__main__":
     parser.add_argument(
         "--dataset",
         type=Path,
-        default=Path("feedback/dpo_dataset.jsonl"),
+        default=Path("codera-dpo-dataset.jsonl"),
     )
     parser.add_argument("--model", default="Qwen/Qwen2.5-Coder-3B-Instruct")
     parser.add_argument("--output", type=Path, default=Path("feedback/dpo-model"))
