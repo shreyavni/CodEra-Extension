@@ -6,8 +6,9 @@
  * with a keep-alive ping so Chrome does not suspend the worker mid-review.
  */
 
-const DEFAULT_HOSTED_API_BASE = "https://shreyavni-codera-backend.hf.space";
-const LOCAL_API_BASE = "http://127.0.0.1:8000";
+importScripts("shared.js");
+
+const { DEFAULT_HOSTED_API_BASE, LOCAL_API_BASE, normalizeApiBase } = globalThis.CodEraShared;
 const REVIEW_TIMEOUT_MS = 12 * 60 * 1000;
 const FEEDBACK_TIMEOUT_MS = 20 * 1000;
 const HEALTH_TIMEOUT_MS = 6000;
@@ -33,24 +34,6 @@ function storageSet(values) {
       resolve();
     }
   });
-}
-
-function normalizeApiBase(value) {
-  if (typeof value !== "string") return "";
-  const trimmed = value.trim().replace(/\/+$/, "");
-  if (!trimmed) return "";
-  try {
-    const url = new URL(trimmed);
-    if (url.username || url.password) return "";
-    if (url.pathname && url.pathname !== "/") return "";
-    if (url.protocol === "https:") return url.origin;
-    if (url.protocol === "http:" && ["127.0.0.1", "localhost"].includes(url.hostname)) {
-      return url.origin;
-    }
-  } catch {
-    return "";
-  }
-  return "";
 }
 
 async function resolveApiConfig() {

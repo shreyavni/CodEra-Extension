@@ -2,9 +2,7 @@ import json
 import logging
 import os
 import re
-import threading
 import time
-from collections import deque
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Literal
@@ -30,6 +28,18 @@ from feedback import (  # noqa: E402
     remove_feedback,
 )
 from github_client import fetch_pr_data, post_pr_review  # noqa: E402
+from http_safety import (  # noqa: E402
+    ReviewLimitExceeded,
+    SlidingWindowLimiter,
+    client_ip,
+    feedback_rate_limit,
+    max_concurrent_reviews,
+    max_request_bytes,
+    rate_window_seconds,
+    redact_secrets,
+    review_rate_limit,
+    review_slot,
+)
 from llm_client import LLMError  # noqa: E402
 from runtime_config import hosted_mode  # noqa: E402
 
@@ -72,80 +82,17 @@ class ReviewRequest(BaseModel):
     include_style_tips: bool = False
 
 
-class _SlidingWindowLimiter:
-    """In-memory per-client sliding-window rate limiter (single-process deployments)."""
+_SlidingWindowLimiter = SlidingWindowLimiter
+_RATE_LIMITER = SlidingWindowLimiter()
 
-    def __init__(self) -> None:
-        self._lock = threading.Lock()
-        self._events: dict[tuple[str, str], deque[float]] = {}
-
-    def check(
-        self,
-        bucket: str,
-        client_key: str,
-        limit: int,
-        window_seconds: int,
-    ) -> tuple[bool, int]:
-        if limit <= 0 or window_seconds <= 0:
-            return True, 0
-        now = time.monotonic()
-        cutoff = now - window_seconds
-        with self._lock:
-            key = (bucket, client_key)
-            events = self._events.setdefault(key, deque())
-            while events and events[0] <= cutoff:
-                events.popleft()
-            if len(events) >= limit:
-                retry_after = max(1, int(window_seconds - (now - events[0])) + 1)
-                return False, retry_after
-            events.append(now)
-            if len(self._events) > 5000:
-                stale = [
-                    stale_key
-                    for stale_key, stale_events in self._events.items()
-                    if stale_key != key
-                    and (not stale_events or stale_events[-1] <= cutoff)
-                ]
-                for stale_key in stale:
-                    self._events.pop(stale_key, None)
-            return True, 0
-
-    def reset(self) -> None:
-        with self._lock:
-            self._events.clear()
-
-
-_RATE_LIMITER = _SlidingWindowLimiter()
-_ACTIVE_REVIEWS = 0
-_REVIEW_SLOT_LOCK = threading.Lock()
-
-
-def _env_int(name: str, default: int, minimum: int = 0) -> int:
-    try:
-        value = int(os.getenv(name, str(default)))
-    except (TypeError, ValueError):
-        value = default
-    return max(minimum, value)
-
-
-def _max_request_bytes() -> int:
-    return _env_int("CODERA_MAX_REQUEST_BYTES", 1_000_000, minimum=1024)
-
-
-def _max_concurrent_reviews() -> int:
-    return _env_int("CODERA_MAX_CONCURRENT_REVIEWS", 4, minimum=1)
-
-
-def _review_rate_limit() -> int:
-    return _env_int("CODERA_RATE_LIMIT_REVIEWS", 20, minimum=0)
-
-
-def _feedback_rate_limit() -> int:
-    return _env_int("CODERA_RATE_LIMIT_FEEDBACK", 120, minimum=0)
-
-
-def _rate_window_seconds() -> int:
-    return _env_int("CODERA_RATE_LIMIT_WINDOW_SECONDS", 300, minimum=1)
+# Compatibility aliases used by tests/older imports.
+_max_request_bytes = max_request_bytes
+_max_concurrent_reviews = max_concurrent_reviews
+_review_rate_limit = review_rate_limit
+_feedback_rate_limit = feedback_rate_limit
+_rate_window_seconds = rate_window_seconds
+_client_ip = client_ip
+_redact_secrets = redact_secrets
 
 
 @app.middleware("http")
@@ -185,15 +132,6 @@ def _client_id(request: Request) -> str:
     return "local"
 
 
-def _client_ip(request: Request | None) -> str:
-    if request is None:
-        return ""
-    forwarded = (request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
-    if forwarded:
-        return forwarded[:64]
-    return (request.client.host if request.client else "")[:64] or "unknown"
-
-
 def _raise_rate_limited(retry_after: int) -> None:
     raise HTTPException(
         status_code=429,
@@ -227,31 +165,21 @@ def _enforce_rate_limit(bucket: str, client_id: str, request: Request | None = N
         _raise_rate_limited(retry_after)
 
 
-def _redact_secrets(text: object, *secrets: str | None) -> str:
-    """Removes caller-supplied secrets from error text before logging/returning it."""
-    value = str(text)
-    for secret in secrets:
-        if secret and len(secret) >= 4:
-            value = value.replace(secret, "[redacted]")
-    return value
-
-
 @contextmanager
 def _review_slot():
-    global _ACTIVE_REVIEWS
-    limit = _max_concurrent_reviews()
-    with _REVIEW_SLOT_LOCK:
-        if limit <= _ACTIVE_REVIEWS:
-            raise HTTPException(
-                status_code=429,
-                detail="The review service is busy right now. Please try again shortly.",
-            )
-        _ACTIVE_REVIEWS += 1
+    """Maps the shared concurrency guard to the API's HTTP 429 response."""
+    slot = review_slot()
+    try:
+        slot.__enter__()
+    except ReviewLimitExceeded as exc:
+        raise HTTPException(
+            status_code=429,
+            detail="The review service is busy right now. Please try again shortly.",
+        ) from exc
     try:
         yield
     finally:
-        with _REVIEW_SLOT_LOCK:
-            _ACTIVE_REVIEWS = max(0, _ACTIVE_REVIEWS - 1)
+        slot.__exit__(None, None, None)
 
 
 def _validate_pr_url(pr_url: str) -> str:

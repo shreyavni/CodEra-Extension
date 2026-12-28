@@ -47,18 +47,20 @@ class ExtensionPackageTests(unittest.TestCase):
 
     def test_hosted_api_url_is_consistent_across_extension_files(self):
         manifest = package_extension.load_manifest()
+        shared_js = (EXTENSION_DIR / "shared.js").read_text(encoding="utf-8")
         background_js = (EXTENSION_DIR / "background.js").read_text(encoding="utf-8")
         popup_js = (EXTENSION_DIR / "popup.js").read_text(encoding="utf-8")
         popup_html = (EXTENSION_DIR / "popup.html").read_text(encoding="utf-8")
-        hosted_urls = []
-        for source in (background_js, popup_js):
-            match = re.search(r'DEFAULT_HOSTED_API_BASE\s*=\s*"([^"]+)"', source)
-            self.assertIsNotNone(match)
-            hosted_urls.append(match.group(1))
-        self.assertEqual(hosted_urls[0], hosted_urls[1])
-        self.assertTrue(hosted_urls[0].startswith("https://"))
-        self.assertIn(f"{hosted_urls[0]}/*", manifest["host_permissions"])
-        self.assertIn(f"{hosted_urls[0]}/docs", popup_html)
+        match = re.search(r'DEFAULT_HOSTED_API_BASE\s*=\s*"([^"]+)"', shared_js)
+        self.assertIsNotNone(match)
+        hosted_url = match.group(1)
+        self.assertTrue(hosted_url.startswith("https://"))
+        self.assertIn("CodEraShared", background_js)
+        self.assertIn("CodEraShared", popup_js)
+        self.assertIn('importScripts("shared.js")', background_js)
+        self.assertIn('src="shared.js"', popup_html)
+        self.assertIn(f"{hosted_url}/*", manifest["host_permissions"])
+        self.assertIn(f"{hosted_url}/docs", popup_html)
         self.assertIn(f'v{manifest["version"]}', popup_html)
 
     def test_manifest_referenced_files_exist(self):
@@ -73,6 +75,8 @@ class ExtensionPackageTests(unittest.TestCase):
     def test_popup_has_no_inline_handlers(self):
         popup_html = (EXTENSION_DIR / "popup.html").read_text(encoding="utf-8")
         self.assertNotRegex(popup_html, r"\son[a-z]+\s*=")
+        self.assertIn('src="shared.js"', popup_html)
+        self.assertIn('src="popup-feedback.js"', popup_html)
         self.assertIn('src="popup.js"', popup_html)
         self.assertIn('href="popup.css"', popup_html)
 
@@ -91,6 +95,7 @@ class ExtensionPackageTests(unittest.TestCase):
     def test_feedback_dpo_ui_and_worker_wiring(self):
         popup_html = (EXTENSION_DIR / "popup.html").read_text(encoding="utf-8")
         popup_js = (EXTENSION_DIR / "popup.js").read_text(encoding="utf-8")
+        popup_feedback_js = (EXTENSION_DIR / "popup-feedback.js").read_text(encoding="utf-8")
         background_js = (EXTENSION_DIR / "background.js").read_text(encoding="utf-8")
         content_js = (EXTENSION_DIR / "content.js").read_text(encoding="utf-8")
 
@@ -106,18 +111,19 @@ class ExtensionPackageTests(unittest.TestCase):
             self.assertIn(f'id="{element_id}"', popup_html)
 
         self.assertIn("false positive or bad fix", popup_html)
-        self.assertIn("Reject (false positive or bad fix)", popup_js)
+        self.assertIn("Reject (false positive or bad fix)", popup_feedback_js)
         self.assertIn("gemini-3.5-flash", popup_html)
         self.assertIn("gemini-3.5-flash-lite", popup_js)
         self.assertNotIn("gemini-2.5-flash-lite", popup_js)
         self.assertIn("Export DPO dataset", popup_html)
+        self.assertIn("createFeedbackController", popup_js)
         for message_type in (
             "codera:feedback-list",
             "codera:feedback-remove",
             "codera:feedback-export",
         ):
             self.assertIn(f'"{message_type}"', background_js)
-            self.assertIn(f'"{message_type}"', popup_js)
+            self.assertIn(f'"{message_type}"', popup_feedback_js)
 
         self.assertIn("Confirm reject", content_js)
         self.assertIn("Reject (false positive or bad fix)", content_js)
@@ -128,6 +134,8 @@ class ExtensionPackageTests(unittest.TestCase):
     def test_hosted_byok_extension_wiring(self):
         popup_html = (EXTENSION_DIR / "popup.html").read_text(encoding="utf-8")
         popup_js = (EXTENSION_DIR / "popup.js").read_text(encoding="utf-8")
+        popup_feedback_js = (EXTENSION_DIR / "popup-feedback.js").read_text(encoding="utf-8")
+        shared_js = (EXTENSION_DIR / "shared.js").read_text(encoding="utf-8")
         background_js = (EXTENSION_DIR / "background.js").read_text(encoding="utf-8")
         content_js = (EXTENSION_DIR / "content.js").read_text(encoding="utf-8")
 
@@ -139,16 +147,16 @@ class ExtensionPackageTests(unittest.TestCase):
         self.assertIn("X-Codera-Client-Id", background_js)
         self.assertIn("coderaClientId", background_js)
         self.assertIn("crypto.randomUUID", background_js)
-        self.assertIn("DEFAULT_HOSTED_API_BASE", background_js)
+        self.assertIn("DEFAULT_HOSTED_API_BASE", shared_js)
         self.assertIn("resolveApiConfig", background_js)
 
-        self.assertIn("DEFAULT_HOSTED_API_BASE", popup_js)
+        self.assertIn("CodEraShared", popup_js)
         self.assertIn("resolveStoredApiConfig", popup_js)
         self.assertIn("apiBaseMode", popup_js)
         self.assertIn("ollamaTab", popup_js)
-        self.assertIn("downloadTextFile", popup_js)
-        self.assertIn("application/x-ndjson", popup_js)
-        self.assertIn("data.content", popup_js)
+        self.assertIn("downloadTextFile", popup_feedback_js)
+        self.assertIn("application/x-ndjson", popup_feedback_js)
+        self.assertIn("data.content", popup_feedback_js)
 
         self.assertIn("apiKeys", content_js)
         self.assertIn("keys sent per request", content_js)
@@ -165,9 +173,11 @@ class ExtensionPackageTests(unittest.TestCase):
                 names = archive.namelist()
             self.assertIn("manifest.json", names)
             self.assertIn("background.js", names)
+            self.assertIn("shared.js", names)
             self.assertIn("content.js", names)
             self.assertIn("panel.css", names)
             self.assertIn("popup.html", names)
+            self.assertIn("popup-feedback.js", names)
             self.assertIn("icons/icon128.png", names)
             self.assertFalse(any(name.startswith("/") or ".." in name for name in names))
             self.assertFalse(any(name.endswith((".md", ".py", ".zip")) for name in names))

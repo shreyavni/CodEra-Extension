@@ -9,6 +9,11 @@ from collections import Counter
 from pathlib import Path
 
 from runtime_config import hosted_mode
+from sandbox_workspace import (
+    apply_suggested_code,
+    materialize_workspace,
+    safe_workspace_path,
+)
 
 logger = logging.getLogger("codera.sandbox")
 
@@ -16,51 +21,9 @@ SANDBOX_TIMEOUT_SECONDS = int(os.getenv("SANDBOX_TIMEOUT_SECONDS", "180"))
 _VENV_LOCK = threading.Lock()
 _SHARED_VENV_PYTHON: Path | None = None
 
-
-def apply_suggested_code(content: str, line_number: int, suggested_code: str) -> str:
-    lines = content.splitlines(keepends=True)
-    if line_number < 1 or line_number > len(lines):
-        raise ValueError(
-            f"Suggested code line {line_number} is outside the file ({len(lines)} lines)."
-        )
-
-    original_line = lines[line_number - 1]
-    newline = ""
-    if original_line.endswith("\r\n"):
-        newline = "\r\n"
-    elif original_line.endswith("\n"):
-        newline = "\n"
-    lines[line_number - 1] = suggested_code + newline
-    return "".join(lines)
-
-
-def _safe_workspace_path(root: Path, relative_path: str) -> Path:
-    target = (root / relative_path).resolve()
-    if target != root and root not in target.parents:
-        raise ValueError(f"Unsafe workspace path: {relative_path}")
-    return target
-
-
-def _materialize_workspace(
-    root: Path,
-    changed_files: list[dict],
-    repo_files: list[dict],
-) -> None:
-    for repo_file in repo_files:
-        path = repo_file.get("path") or repo_file.get("filename", "")
-        content = repo_file.get("content", "")
-        if not path:
-            continue
-        target = _safe_workspace_path(root, path)
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(content, encoding="utf-8")
-
-    for changed_file in changed_files:
-        path = changed_file["filename"]
-        content = changed_file.get("content", "")
-        target = _safe_workspace_path(root, path)
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(content, encoding="utf-8")
+# Compatibility aliases used by sandbox internals and older tests.
+_safe_workspace_path = safe_workspace_path
+_materialize_workspace = materialize_workspace
 
 
 def _venv_python(venv_dir: Path) -> Path:
