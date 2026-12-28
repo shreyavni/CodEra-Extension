@@ -65,17 +65,159 @@
   }
 
   /* ---------------------------------------------------------------- */
-  /* Subtle spotlight on feature cards                                 */
+  /* Swappable hero feature cards                                      */
   /* ---------------------------------------------------------------- */
 
-  if (!reduceMotion) {
-    document.querySelectorAll(".feature-card").forEach((card) => {
-      card.addEventListener("pointermove", (event) => {
-        const rect = card.getBoundingClientRect();
-        card.style.setProperty("--mx", `${event.clientX - rect.left}px`);
-        card.style.setProperty("--my", `${event.clientY - rect.top}px`);
+  const featureStack = document.getElementById("featureStack");
+  const slides = featureStack ? Array.from(featureStack.querySelectorAll(".feature-slide")) : [];
+  const featureWords = Array.from(document.querySelectorAll(".feature-word"));
+  const featureIndex = document.querySelector(".feature-index");
+  const stackPrev = document.getElementById("stackPrev");
+  const stackNext = document.getElementById("stackNext");
+  const stackCount = document.getElementById("stackCount");
+  const heroStage = document.querySelector(".hero-stage");
+
+  if (featureStack && slides.length) {
+    const accents = {
+      violet: "#cbb9ff",
+      pink: "#ffa5d1",
+      lime: "#c9f36b",
+      sky: "#9ed8ff",
+      yellow: "#ffd21f",
+    };
+    let activeSlide = 0;
+    let autoTimer = null;
+    let hoverPaused = false;
+    let focusPaused = false;
+    let pointerStartX = null;
+    let pointerStartY = null;
+    let swiped = false;
+    const total = slides.length;
+
+    function renderStack() {
+      slides.forEach((slide, index) => {
+        let offset = (index - activeSlide + total) % total;
+        if (offset > total / 2) offset -= total;
+        slide.dataset.pos = String(offset);
+        slide.tabIndex = offset === 0 ? 0 : -1;
+        slide.setAttribute("aria-pressed", String(offset === 0));
+      });
+
+      featureWords.forEach((word, index) => {
+        const active = index === activeSlide;
+        word.classList.toggle("is-active", active);
+        word.setAttribute("aria-pressed", String(active));
+      });
+
+      if (featureIndex) {
+        const tone = slides[activeSlide].dataset.tone || "violet";
+        featureIndex.style.setProperty("--active-accent", accents[tone] || accents.violet);
+      }
+
+      if (stackCount) {
+        stackCount.textContent = `${String(activeSlide + 1).padStart(2, "0")} / ${String(total).padStart(2, "0")}`;
+      }
+    }
+
+    function resetAuto() {
+      if (reduceMotion) return;
+      window.clearInterval(autoTimer);
+      autoTimer = window.setInterval(() => {
+        if (hoverPaused || focusPaused || document.hidden) return;
+        activeSlide = (activeSlide + 1) % total;
+        renderStack();
+      }, 5600);
+    }
+
+    function goTo(index) {
+      activeSlide = ((index % total) + total) % total;
+      renderStack();
+      resetAuto();
+    }
+
+    function step(direction) {
+      goTo(activeSlide + direction);
+    }
+
+    slides.forEach((slide, index) => {
+      slide.addEventListener("click", () => {
+        if (swiped) return;
+        if (index === activeSlide) step(1);
+        else goTo(index);
+      });
+
+      slide.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          if (index === activeSlide) step(1);
+          else goTo(index);
+        } else if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+          event.preventDefault();
+          step(event.key === "ArrowRight" ? 1 : -1);
+          slides[activeSlide].focus();
+        }
       });
     });
+
+    featureWords.forEach((word, index) => {
+      word.addEventListener("click", () => goTo(index));
+    });
+
+    stackPrev?.addEventListener("click", () => step(-1));
+    stackNext?.addEventListener("click", () => step(1));
+
+    featureStack.addEventListener("pointerdown", (event) => {
+      if (event.pointerType === "mouse" && event.button !== 0) return;
+      pointerStartX = event.clientX;
+      pointerStartY = event.clientY;
+      swiped = false;
+    });
+
+    featureStack.addEventListener("pointerup", (event) => {
+      if (pointerStartX === null) return;
+      const dx = event.clientX - pointerStartX;
+      const dy = event.clientY - pointerStartY;
+      pointerStartX = null;
+      pointerStartY = null;
+      if (Math.abs(dx) > 42 && Math.abs(dx) > Math.abs(dy)) {
+        swiped = true;
+        step(dx < 0 ? 1 : -1);
+        window.setTimeout(() => {
+          swiped = false;
+        }, 60);
+      }
+    });
+
+    featureStack.addEventListener("pointercancel", () => {
+      pointerStartX = null;
+      pointerStartY = null;
+    });
+
+    if (heroStage) {
+      heroStage.addEventListener("mouseenter", () => {
+        hoverPaused = true;
+      });
+      heroStage.addEventListener("mouseleave", () => {
+        hoverPaused = false;
+        resetAuto();
+      });
+      heroStage.addEventListener("focusin", () => {
+        focusPaused = true;
+      });
+      heroStage.addEventListener("focusout", (event) => {
+        if (!heroStage.contains(event.relatedTarget)) {
+          focusPaused = false;
+          resetAuto();
+        }
+      });
+    }
+
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) resetAuto();
+    });
+
+    renderStack();
+    resetAuto();
   }
 
   /* ---------------------------------------------------------------- */

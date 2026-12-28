@@ -7,7 +7,7 @@
     <title>CodEra — AI PR Review Agent</title>
     <meta name="description"
         content="CodEra is a free, open-source AI pull request reviewer with repo-aware context, sandbox-verified fixes, and a closed-loop DPO feedback workflow. Bring your own Gemini, Groq, or local Ollama." />
-    <meta name="theme-color" content="#06080f" />
+    <meta name="theme-color" content="#ffd21f" />
     <meta property="og:title" content="CodEra — AI PR Review Agent" />
     <meta property="og:description"
         content="Multi-agent PR reviews with repository context, sandbox-verified fixes, and Accept/Reject DPO feedback. Free, local-first, open source." />
@@ -19,21 +19,18 @@
 
 <body>
     <a class="skip-link" href="#main">Skip to content</a>
-    <div class="bg-grid" aria-hidden="true"></div>
-    <div class="orb orb-one" aria-hidden="true"></div>
-    <div class="orb orb-two" aria-hidden="true"></div>
 
     <header class="site-header" id="top">
         <div class="container header-inner">
             <a class="brand" href="#top" aria-label="CodEra home">
                 <img src="store/icon-128.png" width="34" height="34" alt="" />
-                <span>CodEra</span>
+                <span>CodEra<span class="brand-dot">.</span></span>
             </a>
 
             <nav class="nav" id="siteNav" aria-label="Main navigation">
                 <a href="#features">Features</a>
                 <a href="#how-it-works">How it works</a>
-                <a href="#showcase">UI</a>
+                <a href="#showcase">UI showcase</a>
                 <a href="#faq">FAQ</a>
                 <a href="privacy.html">Privacy</a>
                 <a href="https://github.com/shreyavni/CodEra-Extension" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
@@ -41,7 +38,7 @@
 
             <div class="header-actions">
                 <a class="btn btn-primary btn-sm" href="downloads/codera-extension-v1.1.0.zip" download>
-                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4"
                         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path d="M12 3v12" />
                         <path d="m7 10 5 5 5-5" />
@@ -51,7 +48,7 @@
                 </a>
                 <button class="menu-toggle" id="menuToggle" type="button" aria-label="Open menu"
                     aria-controls="siteNav" aria-expanded="false">
-                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4"
                         stroke-linecap="round" aria-hidden="true">
                         <path d="M4 7h16M4 12h16M4 17h16" />
                     </svg>
@@ -61,84 +58,244 @@
     </header>
 
     <main id="main">
-        <section class="hero container">
-            <div class="hero-copy reveal">
-                <span class="pill"><span class="pill-dot"></span> Open source · Local-first · Chrome MV3</span>
-                <h1>AI code reviews that <span class="text-gradient">prove their fixes.</span></h1>
-                <p class="hero-lead">
-                    CodEra reads your repository like an engineer, reviews pull requests with three cooperating AI
-                    agents, and tests every suggested fix in a sandbox before you ever see it. Then it learns from
-                    your Accept / Reject feedback.
-                </p>
-                <div class="hero-actions">
-                    <a class="btn btn-primary btn-lg" href="downloads/codera-extension-v1.1.0.zip" download>
-                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
-                            stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <path d="M12 3v12" />
-                            <path d="m7 10 5 5 5-5" />
-                            <path d="M5 21h14" />
-                        </svg>
-                        Download extension
-                        <span class="btn-meta">v1.1.0 · .zip</span>
-                    </a>
-                    <a class="btn btn-ghost btn-lg" href="https://github.com/shreyavni/CodEra-Extension" target="_blank"
-                        rel="noopener noreferrer">
-                        <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
-                            <path
-                                d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.2c-3.4.7-4.1-1.5-4.1-1.5-.5-1.4-1.3-1.8-1.3-1.8-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.6-1.4-5.6-6.1 0-1.3.5-2.4 1.2-3.3-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.2 4.8 18.2 5 18.2 5c.6 1.7.2 2.9.1 3.2.8.9 1.2 2 1.2 3.3 0 4.7-2.9 5.8-5.6 6.1.4.4.8 1.1.8 2.2v3.4c0 .3.2.7.8.6A12 12 0 0 0 12 .5Z" />
-                        </svg>
-                        View on GitHub
-                    </a>
+        <section class="hero-wrap" aria-label="CodEra overview">
+            <div class="hero-stage">
+                <div class="stage-meta">
+                    <span class="stage-meta-left">
+                        <span class="stage-badge" aria-hidden="true">C</span>
+                        COD ERA · AI PR REVIEW AGENT
+                    </span>
+                    <span class="stage-meta-right">REVIEW SMARTER · SHIP SAFER</span>
                 </div>
-                <ul class="hero-notes">
-                    <li>
-                        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor"
-                            stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <path d="m5 12 4 4 10-10" />
-                        </svg>
-                        Free on Gemini &amp; Groq tiers, or fully local Ollama
-                    </li>
-                    <li>
-                        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor"
-                            stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <path d="m5 12 4 4 10-10" />
-                        </svg>
-                        No account, no telemetry, free for non-commercial use
-                    </li>
-                </ul>
-            </div>
 
-            <div class="hero-visual reveal">
-                <div class="browser-frame">
-                    <div class="browser-bar">
-                        <span class="browser-dots" aria-hidden="true"><span></span><span></span><span></span></span>
-                        <span class="browser-url">github.com/shreyavni/CodEra-Extension/pull/42</span>
+                <div class="hero-grid">
+                    <div class="hero-copy reveal is-visible">
+                        <span class="hero-tag"><span class="tag-dot"></span> Free · Local-first · Chrome MV3</span>
+                        <h1>WHAT'S<br />FIXED<span class="h1-dot">.</span></h1>
+                        <p class="hero-lead">
+                            CodEra reads your repository like an engineer, runs three AI agents over every pull
+                            request, and proves each suggested fix in a local sandbox before you ever see it. Then it
+                            learns from your Accept / Reject calls.
+                        </p>
+                        <div class="hero-actions">
+                            <a class="pill-cta" href="downloads/codera-extension-v1.1.0.zip" download>
+                                <span>Download extension</span>
+                                <span class="cta-circle" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor"
+                                        stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M12 4v13" />
+                                        <path d="m6 12 6 6 6-6" />
+                                    </svg>
+                                </span>
+                            </a>
+                            <a class="hero-link" href="https://github.com/shreyavni/CodEra-Extension" target="_blank"
+                                rel="noopener noreferrer">
+                                <svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true">
+                                    <path
+                                        d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.2c-3.4.7-4.1-1.5-4.1-1.5-.5-1.4-1.3-1.8-1.3-1.8-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.6-1.4-5.6-6.1 0-1.3.5-2.4 1.2-3.3-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.2 4.8 18.2 5 18.2 5c.6 1.7.2 2.9.1 3.2.8.9 1.2 2 1.2 3.3 0 4.7-2.9 5.8-5.6 6.1.4.4.8 1.1.8 2.2v3.4c0 .3.2.7.8.6A12 12 0 0 0 12 .5Z" />
+                                </svg>
+                                View on GitHub
+                            </a>
+                        </div>
+                        <p class="swap-hint"><span>Click the cards or use ← →</span> to swap features · v1.1.0 .zip</p>
                     </div>
-                    <img src="store/screenshot-1-review-1280x800.png" width="1280" height="800"
-                        alt="CodEra review panel injected on a GitHub pull request, showing severity badges, a sandbox-verified fix, and Accept / Reject buttons." />
-                </div>
-                <div class="float-card float-card-a">
-                    <span class="float-icon is-green" aria-hidden="true">
-                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
-                            stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="m5 12 4 4 10-10" />
-                        </svg>
-                    </span>
-                    <div>
-                        <strong>Sandbox verified</strong>
-                        <span>Fix tested before posting</span>
+
+                    <div class="hero-stack reveal is-visible">
+                        <div class="feature-stack" id="featureStack" role="group" aria-roledescription="carousel"
+                            aria-label="CodEra feature cards — click a card or use the arrow buttons to swap">
+
+                            <article class="feature-slide" data-tone="violet" data-pos="0" tabindex="0" role="button"
+                                aria-pressed="true"
+                                aria-label="3-Agent Pipeline: Three agents hunt, verify and patch. Activate to show the next feature.">
+                                <div class="slide-top">
+                                    <span class="slide-pill">3-Agent Pipeline</span>
+                                    <span class="slide-pill slide-pill-alt">LangGraph</span>
+                                </div>
+                                <div class="slide-art art-pipeline">
+                                    <div class="mini-flow">
+                                        <span class="flow-chip">Hunter</span>
+                                        <span class="flow-arrow" aria-hidden="true">→</span>
+                                        <span class="flow-chip">Verifier</span>
+                                        <span class="flow-arrow" aria-hidden="true">→</span>
+                                        <span class="flow-chip">Patch</span>
+                                    </div>
+                                    <div class="mini-diff">
+                                        <span class="diff-line diff-del">- if user == None:</span>
+                                        <span class="diff-line diff-add">+ if user is None:</span>
+                                    </div>
+                                    <span class="art-caption">hunt → challenge → write the exact fix</span>
+                                </div>
+                                <div class="slide-foot">
+                                    <span class="slide-kicker">01 · every finding debated</span>
+                                    <h3>Three agents hunt, verify &amp; patch</h3>
+                                    <p>Context-aware review with strict diff-line validation — no single-prompt guesswork.</p>
+                                </div>
+                                <span class="slide-arrow" aria-hidden="true">↗</span>
+                            </article>
+
+                            <article class="feature-slide" data-tone="pink" data-pos="1" tabindex="-1" role="button"
+                                aria-pressed="false"
+                                aria-label="Sandbox Verified: Fixes are tested before you see them. Activate to show the next feature.">
+                                <div class="slide-top">
+                                    <span class="slide-pill">Sandbox Verified</span>
+                                    <span class="slide-pill slide-pill-alt">Local tests</span>
+                                </div>
+                                <div class="slide-art art-dark">
+                                    <div class="term-row"><span class="term-dot"></span> py_compile <b>passed</b></div>
+                                    <div class="term-row"><span class="term-dot"></span> pytest -q <b>passed</b></div>
+                                    <div class="term-row"><span class="term-dot"></span> ruff new issues <b>none</b></div>
+                                    <div class="term-badge">fix verified before posting</div>
+                                </div>
+                                <div class="slide-foot">
+                                    <span class="slide-kicker">02 · proof over promises</span>
+                                    <h3>Fixes are tested before you see them</h3>
+                                    <p>Patches run in an isolated workspace; failing or unverifiable fixes are withheld.</p>
+                                </div>
+                                <span class="slide-arrow" aria-hidden="true">↗</span>
+                            </article>
+
+                            <article class="feature-slide" data-tone="lime" data-pos="2" tabindex="-1" role="button"
+                                aria-pressed="false"
+                                aria-label="Repo-Aware RAG: Reads the whole repository, not just the diff. Activate to show the next feature.">
+                                <div class="slide-top">
+                                    <span class="slide-pill">Repo-Aware RAG</span>
+                                    <span class="slide-pill slide-pill-alt">25 file types</span>
+                                </div>
+                                <div class="slide-art art-context">
+                                    <div class="ctx-file"><span></span> backend/agents.py</div>
+                                    <div class="ctx-block">
+                                        <b>fn</b> validate_user()<br />
+                                        <span>calls check_token, load_profile</span>
+                                    </div>
+                                    <div class="ctx-tags">
+                                        <span>AST chunks</span>
+                                        <span>Jina embeddings</span>
+                                        <span>ChromaDB</span>
+                                    </div>
+                                </div>
+                                <div class="slide-foot">
+                                    <span class="slide-kicker">03 · repo-wide context</span>
+                                    <h3>Reads the repo, not just the diff</h3>
+                                    <p>Tree-sitter chunks and local embeddings retrieve top context for every pull request.</p>
+                                </div>
+                                <span class="slide-arrow" aria-hidden="true">↗</span>
+                            </article>
+
+                            <article class="feature-slide" data-tone="sky" data-pos="-2" tabindex="-1" role="button"
+                                aria-pressed="false"
+                                aria-label="Closed-loop DPO: Turns your decisions into training data. Activate to show the next feature.">
+                                <div class="slide-top">
+                                    <span class="slide-pill">Closed-loop DPO</span>
+                                    <span class="slide-pill slide-pill-alt">Accept / Reject</span>
+                                </div>
+                                <div class="slide-art art-dpo">
+                                    <div class="pair-row is-chosen">
+                                        <span>chosen</span>
+                                        <code>if user is None:</code>
+                                    </div>
+                                    <div class="pair-row is-rejected">
+                                        <span>rejected</span>
+                                        <code>if user == None:</code>
+                                    </div>
+                                    <div class="pair-note">Feedback tab → export clean JSONL</div>
+                                </div>
+                                <div class="slide-foot">
+                                    <span class="slide-kicker">04 · learn from your calls</span>
+                                    <h3>Turns decisions into training data</h3>
+                                    <p>Accept prefers the fix; Reject prefers the original. Change or clear decisions anytime.</p>
+                                </div>
+                                <span class="slide-arrow" aria-hidden="true">↗</span>
+                            </article>
+
+                            <article class="feature-slide" data-tone="yellow" data-pos="-1" tabindex="-1" role="button"
+                                aria-pressed="false"
+                                aria-label="Local-first Privacy: Private by architecture, free to start. Activate to show the next feature.">
+                                <div class="slide-top">
+                                    <span class="slide-pill">Local-first</span>
+                                    <span class="slide-pill slide-pill-alt">BYO key</span>
+                                </div>
+                                <div class="slide-art art-dark art-private">
+                                    <div class="term-row"><span class="term-dot"></span> 127.0.0.1:8000 <b>online</b></div>
+                                    <div class="term-row"><span class="term-dot"></span> Gemini / Groq / Ollama</div>
+                                    <div class="term-row"><span class="term-dot"></span> no accounts · no telemetry</div>
+                                    <div class="term-badge">keys stay in Chrome + your backend</div>
+                                </div>
+                                <div class="slide-foot">
+                                    <span class="slide-kicker">05 · your code stays yours</span>
+                                    <h3>Private by architecture, free to start</h3>
+                                    <p>Use Gemini or Groq free tiers, or go fully offline with Ollama on your machine.</p>
+                                </div>
+                                <span class="slide-arrow" aria-hidden="true">↗</span>
+                            </article>
+                        </div>
+
+                        <div class="stack-controls">
+                            <button class="stack-btn" id="stackPrev" type="button" aria-label="Previous feature card">←</button>
+                            <span class="stack-count" id="stackCount" aria-live="polite">01 / 05</span>
+                            <button class="stack-btn" id="stackNext" type="button" aria-label="Next feature card">→</button>
+                        </div>
+                    </div>
+
+                    <div class="feature-index reveal is-visible" aria-label="Choose a feature card">
+                        <button class="feature-word is-active" type="button" data-slide="0" aria-pressed="true">
+                            <span>Pipeline</span>
+                        </button>
+                        <button class="feature-word" type="button" data-slide="1" aria-pressed="false">
+                            <span>Sandbox</span>
+                        </button>
+                        <button class="feature-word" type="button" data-slide="2" aria-pressed="false">
+                            <span>Context</span>
+                        </button>
+                        <button class="feature-word" type="button" data-slide="3" aria-pressed="false">
+                            <span>DPO Loop</span>
+                        </button>
+                        <button class="feature-word" type="button" data-slide="4" aria-pressed="false">
+                            <span>Private</span>
+                        </button>
                     </div>
                 </div>
-                <div class="float-card float-card-b">
-                    <span class="float-icon is-violet" aria-hidden="true">
-                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
-                            stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M4 6h16M4 12h10M4 18h7" />
-                        </svg>
-                    </span>
-                    <div>
-                        <strong>DPO pair saved</strong>
-                        <span>Accept → suggested fix chosen</span>
+
+                <div class="stage-bottom">
+                    <div class="stage-focus">
+                        <span class="focus-label">In focus</span>
+                        <div class="focus-tags">
+                            <a href="#features">#3-AGENTS</a>
+                            <a href="#how-it-works">#SANDBOX-VERIFIED</a>
+                            <a href="#showcase">#LOCAL-FIRST</a>
+                        </div>
+                    </div>
+                    <div class="stage-join">
+                        <span class="join-label">Join us</span>
+                        <a class="social-dot" href="https://github.com/shreyavni/CodEra-Extension" target="_blank"
+                            rel="noopener noreferrer" aria-label="GitHub repository" title="GitHub">
+                            <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
+                                <path
+                                    d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.2c-3.4.7-4.1-1.5-4.1-1.5-.5-1.4-1.3-1.8-1.3-1.8-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.6-1.4-5.6-6.1 0-1.3.5-2.4 1.2-3.3-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.2 4.8 18.2 5 18.2 5c.6 1.7.2 2.9.1 3.2.8.9 1.2 2 1.2 3.3 0 4.7-2.9 5.8-5.6 6.1.4.4.8 1.1.8 2.2v3.4c0 .3.2.7.8.6A12 12 0 0 0 12 .5Z" />
+                            </svg>
+                        </a>
+                        <a class="social-dot" href="downloads/codera-extension-v1.1.0.zip" download
+                            aria-label="Download extension" title="Download extension">
+                            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
+                                stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M12 3v12" />
+                                <path d="m7 10 5 5 5-5" />
+                                <path d="M5 21h14" />
+                            </svg>
+                        </a>
+                        <a class="social-dot" href="#showcase" aria-label="UI showcase" title="UI showcase">
+                            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
+                                stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <rect x="3" y="4" width="18" height="16" rx="2.5" />
+                                <path d="M3 9h18M7 6.5h.01M10 6.5h.01" />
+                            </svg>
+                        </a>
+                        <a class="social-dot" href="privacy.html" aria-label="Privacy policy" title="Privacy policy">
+                            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
+                                stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <rect x="4" y="10" width="16" height="10" rx="2" />
+                                <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+                            </svg>
+                        </a>
                     </div>
                 </div>
             </div>
@@ -168,8 +325,7 @@
         <section class="section container" id="features">
             <div class="section-heading reveal">
                 <span class="eyebrow">Why CodEra</span>
-                <h2>Everything a serious review needs,<br /><span class="text-gradient">nothing you have to babysit.</span>
-                </h2>
+                <h2>Everything a serious review needs,<br /><span class="hl">nothing you have to babysit.</span></h2>
                 <p>Most AI reviewers only see the diff. CodEra understands the repository, checks its own work, and
                     turns your decisions into training data for a reviewer that is truly yours.</p>
             </div>
@@ -415,13 +571,13 @@
             <div class="download-card reveal">
                 <div class="download-copy">
                     <span class="eyebrow">Get started free</span>
-                    <h2>Bring CodEra to your pull requests.</h2>
+                    <h2>Bring CodEra to your <em>pull requests.</em></h2>
                     <p>Download the Chrome extension, start the local backend, and connect your favorite free AI
                         provider in about two minutes. No CodEra account, no subscription, no telemetry.</p>
                     <div class="download-actions">
                         <a class="btn btn-primary btn-lg" href="downloads/codera-extension-v1.1.0.zip" download>
                             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
-                                stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                 <path d="M12 3v12" />
                                 <path d="m7 10 5 5 5-5" />
                                 <path d="M5 21h14" />
@@ -529,7 +685,7 @@
                 <div class="footer-brand">
                     <a class="brand" href="#top" aria-label="CodEra home">
                         <img src="store/icon-128.png" width="32" height="32" alt="" />
-                        <span>CodEra</span>
+                        <span>CodEra<span class="brand-dot">.</span></span>
                     </a>
                     <p>Free, open-source, multi-agent pull request reviews with sandbox-verified fixes and a
                         closed-loop DPO workflow. Your code stays yours.</p>
@@ -564,7 +720,7 @@
 
     <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Screenshot preview" hidden>
         <button class="lightbox-close" id="lightboxClose" type="button" aria-label="Close screenshot preview">
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4"
                 stroke-linecap="round" aria-hidden="true">
                 <path d="M6 6l12 12M18 6 6 18" />
             </svg>
