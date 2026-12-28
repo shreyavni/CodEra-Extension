@@ -1,0 +1,172 @@
+"""Deploy the CodEra hosted backend to a Hugging Face Docker Space.
+
+Usage:
+    set HF_TOKEN=hf_xxx
+    python scripts/deploy_hf_space.py --repo-id shreyavni/codera-backend
+
+    # Preview the staged files without uploading:
+    python scripts/deploy_hf_space.py --dry-run
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import shutil
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+BACKEND_DIR = ROOT / "backend"
+DEFAULT_REPO_ID = "shreyavni/codera-backend"
+EXCLUDED_BACKEND_PREFIXES = ("test_",)
+EXCLUDED_BACKEND_FILES = {"train_dpo.py", "cli.py", "requirements-dpo.txt"}
+
+SPACE_README = """---
+title: CodEra Backend
+emoji: 🤖
+colorFrom: yellow
+colorTo: gray
+sdk: docker
+app_port: 7860
+pinned: false
+---
+
+# CodEra Hosted Backend
+
+FastAPI backend for the CodEra Chrome extension (BYOK multi-agent PR review).
+
+- Hosted mode is enabled by default (`CODERA_HOSTED_MODE=true`, static-only fix verification).
+- Users supply their own Gemini/Groq key with each request; no server-side provider keys are needed.
+- Health check: `/health`
+- API docs: `/docs`
+"""
+
+
+def _backend_runtime_files() -> list[Path]:
+    files = []
+    for path in sorted(BACKEND_DIR.iterdir()):
+        if not path.is_file():
+            continue
+        if path.suffix not in {".py", ".txt"}:
+            continue
+        if path.name.startswith(EXCLUDED_BACKEND_PREFIXES) or path.name in EXCLUDED_BACKEND_FILES:
+            continue
+        files.append(path)
+    return files
+
+
+def stage_space(target_dir: Path) -> list[str]:
+    """Copies only the files needed to build/run the hosted Space into target_dir."""
+    target_dir = Path(target_dir)
+    staged: list[str] = []
+
+    for name in ("Dockerfile", ".dockerignore"):
+        source = ROOT / name
+        if not source.is_file():
+            raise FileNotFoundError(f"Missing required file: {source}")
+        shutil.copy2(source, target_dir / name)
+        staged.append(name)
+
+    backend_target = target_dir / "backend"
+    backend_target.mkdir(parents=True, exist_ok=True)
+    for source in _backend_runtime_files():
+        shutil.copy2(source, backend_target / source.name)
+        staged.append(f"backend/{source.name}")
+
+    (target_dir / "README.md").write_text(SPACE_README, encoding="utf-8", newline="\n")
+    staged.append("README.md")
+    return staged
+
+
+def space_urls(repo_id: str) -> tuple[str, str]:
+    slug = repo_id.replace("/", "-").replace("_", "-").lower()
+    return (
+        f"https://huggingface.co/spaces/{repo_id}",
+        f"https://{slug}.hf.space/health",
+    )
+
+
+def wait_for_health(url: str, timeout_seconds: int) -> bool:
+    deadline = time.monotonic() + max(0, timeout_seconds)
+    while True:
+        try:
+            with urllib.request.urlopen(url, timeout=20) as response:
+                body = response.read().decode("utf-8", errors="replace")
+                if response.status == 200 and '"status":"ok"' in body.replace(" ", ""):
+                    return True
+        except (urllib.error.URLError, TimeoutError, OSError):
+            pass
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(5)
+
+
+def deploy(repo_id: str, token: str, private: bool = False) -> str:
+    from huggingface_hub import HfApi
+
+    api = HfApi(token=token)
+    api.create_repo(
+        repo_id=repo_id,
+        repo_type="space",
+        space_sdk="docker",
+        private=private,
+        exist_ok=True,
+    )
+    with tempfile.TemporaryDirectory(prefix="codera-hf-space-") as temp_dir:
+        stage_dir = Path(temp_dir)
+        stage_space(stage_dir)
+        commit = api.upload_folder(
+            folder_path=str(stage_dir),
+            repo_id=repo_id,
+            repo_type="space",
+            commit_message="Deploy CodEra hosted backend",
+        )
+    return getattr(commit, "oid", str(commit))
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--repo-id", default=DEFAULT_REPO_ID, help=f"HF Space id (default: {DEFAULT_REPO_ID}).")
+    parser.add_argument("--private", action="store_true", help="Create the Space as private (not reachable by the extension).")
+    parser.add_argument("--dry-run", action="store_true", help="Stage files locally and print them without uploading.")
+    parser.add_argument("--wait", type=int, default=0, metavar="SECONDS", help="Poll the public /health URL after upload.")
+    args = parser.parse_args(argv)
+
+    if args.dry_run:
+        with tempfile.TemporaryDirectory(prefix="codera-hf-space-") as temp_dir:
+            staged = stage_space(Path(temp_dir))
+        print(f"Would upload {len(staged)} files to {args.repo_id}:")
+        for path in staged:
+            print(f" - {path}")
+        return 0
+
+    token = (os.getenv("HF_TOKEN") or os.getenv("HUGGING_FACE_HUB_TOKEN") or "").strip()
+    if not token:
+        print(
+            "Missing HF_TOKEN. Create a write token at https://huggingface.co/settings/tokens "
+            "and set it in your environment (or run `hf auth login`).",
+            file=sys.stderr,
+        )
+        return 1
+
+    revision = deploy(args.repo_id, token, private=args.private)
+    space_page, health_url = space_urls(args.repo_id)
+    print(f"Uploaded to {space_page} (revision {revision})")
+    print(f"Waiting for build? Check: {health_url}")
+
+    if args.wait > 0:
+        print(f"Polling {health_url} for up to {args.wait}s...")
+        if not wait_for_health(health_url, args.wait):
+            print("Backend did not report healthy within the timeout; check the Space build logs.", file=sys.stderr)
+            return 1
+        print("Backend is healthy.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

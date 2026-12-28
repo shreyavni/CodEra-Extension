@@ -181,19 +181,19 @@ The root [`Dockerfile`](Dockerfile) is ready for any container host that injects
 
 ### Hugging Face Docker Space (free CPU tier)
 
-1. Create a free account at <https://huggingface.co> and a new **Space**:
-   - Owner: `shreyavni` (or your username), name: `codera-backend`
-   - SDK: **Docker**, template: **Blank**
-2. Push this repository to the Space (or upload the files via the web UI). The Space builds the root `Dockerfile` automatically and exposes port `7860`:
+1. Create a free account at <https://huggingface.co> and a write token at <https://huggingface.co/settings/tokens>.
+2. Deploy with the helper script (creates/updates the Docker Space, stages only the backend runtime files, and writes the required HF `README.md` front matter with `app_port: 7860`):
    ```powershell
-   git remote add hf https://huggingface.co/spaces/shreyavni/codera-backend
-   git push hf main
+   $env:HF_TOKEN = "hf_..."   # never commit this
+   backend\venv312\Scripts\python.exe scripts\deploy_hf_space.py --repo-id shreyavni/codera-backend --wait 600
    ```
+   Or preview the staged files first with `--dry-run`. The Space builds the root `Dockerfile` automatically.
    If you used a different Space URL, update `DEFAULT_HOSTED_API_BASE` in `extension/background.js` and `extension/popup.js`, and the matching `host_permissions` + `/docs` link in `extension/manifest.json` and `extension/popup.html` (the tests enforce they stay consistent).
+   Manual alternative: create a **Docker / Blank** Space, then upload `Dockerfile`, `.dockerignore`, and only the runtime files in `backend/` plus a `README.md` whose YAML front matter includes `sdk: docker` and `app_port: 7860`. Do not push the whole repo into the Space, because the root `README.md` is not a Space config and `docs/`/`extension/` are not needed.
 3. Optional Space variables/secret settings (leave provider keys **empty** — users bring their own):
    - `CODERA_HOSTED_MODE=true` (already set in the image)
    - `CODERA_ALLOWED_ORIGINS=*` (or restrict to your extension origins; credentials are never accepted)
-   - `CODERA_MAX_CONCURRENT_REVIEWS=4`, `CODERA_RATE_LIMIT_REVIEWS=20`, `CODERA_RATE_LIMIT_FEEDBACK=120`, `CODERA_RATE_LIMIT_WINDOW_SECONDS=300`, `CODERA_MAX_REQUEST_BYTES=1000000`
+   - `CODERA_MAX_CONCURRENT_REVIEWS=3`, `CODERA_RATE_LIMIT_REVIEWS=20`, `CODERA_RATE_LIMIT_FEEDBACK=120`, `CODERA_RATE_LIMIT_WINDOW_SECONDS=300`, `CODERA_MAX_REQUEST_BYTES=1000000`, `CODERA_MAX_ARCHIVE_MB=15`
    - `DEBUG=false`
 4. Open `https://<owner>-codera-backend.hf.space/health` and confirm `"hosted": true`, `"verification": "static"`, and providers `["gemini", "groq"]`.
 5. Rebuild/publish the extension zip with `scripts/package_extension.py` and verify a review end-to-end from the unpacked extension.
