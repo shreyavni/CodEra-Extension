@@ -13,11 +13,12 @@ clicking **Submit for review**.
 ## 1. Before you submit
 
 1. **Deploy the hosted backend first.** The extension defaults to the hosted HTTPS API
-   `https://shreyavni-codera-backend.hf.space` (Hugging Face Docker Space built from the root `Dockerfile`; see the
-   repository `README.md` → *Deploying the hosted backend*). Confirm `<hosted-url>/health` returns `"hosted": true` and
-   `"verification": "static"`. If you deploy under a different hostname, update all of:
-   - `extension/background.js` → `DEFAULT_HOSTED_API_BASE`
-   - `extension/popup.js` → `DEFAULT_HOSTED_API_BASE`
+   `https://shreyavni-codera-backend.hf.space` (Hugging Face Docker Space built from the root `Dockerfile`; note
+   Hugging Face now requires a PRO subscription for Docker Spaces, or deploy the same Dockerfile to another container
+   host such as Google Cloud Run - see the repository `README.md` → *Deploying the hosted backend*). Confirm
+   `<hosted-url>/health` returns `"hosted": true` and `"verification": "static"`. If you deploy under a different
+   hostname, update all of:
+   - `extension/shared.js` → `DEFAULT_HOSTED_API_BASE`
    - `extension/manifest.json` → `host_permissions` (and `homepage_url` if needed)
    - `extension/popup.html` → the hosted API docs link
    - `docs/index.html` → hosted request example

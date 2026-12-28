@@ -1,7 +1,7 @@
 """Deploy the CodEra hosted backend to a Hugging Face Docker Space.
 
 Usage:
-    set HF_TOKEN=hf_xxx
+    set HF_TOKEN=hf_xxx          # or put HF_TOKEN=hf_xxx in .env
     python scripts/deploy_hf_space.py --repo-id shreyavni/codera-backend
 
     # Preview the staged files without uploading:
@@ -19,6 +19,8 @@ import time
 import urllib.error
 import urllib.request
 from pathlib import Path
+
+from dotenv import load_dotenv
 
 ROOT = Path(__file__).resolve().parent.parent
 BACKEND_DIR = ROOT / "backend"
@@ -129,6 +131,12 @@ def deploy(repo_id: str, token: str, private: bool = False) -> str:
     return getattr(commit, "oid", str(commit))
 
 
+def _load_env_files() -> None:
+    """Loads local .env files without overriding already-set environment variables."""
+    load_dotenv(ROOT / ".env")
+    load_dotenv(BACKEND_DIR / ".env")
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--repo-id", default=DEFAULT_REPO_ID, help=f"HF Space id (default: {DEFAULT_REPO_ID}).")
@@ -145,16 +153,43 @@ def main(argv: list[str] | None = None) -> int:
             print(f" - {path}")
         return 0
 
+    _load_env_files()
     token = (os.getenv("HF_TOKEN") or os.getenv("HUGGING_FACE_HUB_TOKEN") or "").strip()
     if not token:
         print(
             "Missing HF_TOKEN. Create a write token at https://huggingface.co/settings/tokens "
-            "and set it in your environment (or run `hf auth login`).",
+            "and set it in your environment or in the repo-root .env file (HF_TOKEN=hf_...).",
             file=sys.stderr,
         )
         return 1
 
-    revision = deploy(args.repo_id, token, private=args.private)
+    try:
+        revision = deploy(args.repo_id, token, private=args.private)
+    except Exception as exc:  # noqa: BLE001 - surface actionable deployment errors
+        status = getattr(getattr(exc, "response", None), "status_code", None)
+        if status == 402:
+            print(
+                "Hugging Face returned HTTP 402 Payment Required: Docker Spaces now require a "
+                "Hugging Face PRO subscription (Static Spaces are still free, but cannot run "
+                "this FastAPI backend).\n"
+                "Options:\n"
+                "  1. Subscribe to Hugging Face PRO, then rerun this command.\n"
+                "  2. Deploy the same Dockerfile to another container host (for example "
+                "Google Cloud Run; see README.md -> Deploying the hosted backend).\n"
+                "Your token itself is valid; this is an account billing/hardware restriction.",
+                file=sys.stderr,
+            )
+            return 2
+        if status in (401, 403):
+            print(
+                f"Hugging Face rejected the token (HTTP {status}). Check that HF_TOKEN is a "
+                "current Write token from https://huggingface.co/settings/tokens.",
+                file=sys.stderr,
+            )
+            return 2
+        print(f"Hugging Face deployment failed: {exc}", file=sys.stderr)
+        return 1
+
     space_page, health_url = space_urls(args.repo_id)
     print(f"Uploaded to {space_page} (revision {revision})")
     print(f"Waiting for build? Check: {health_url}")

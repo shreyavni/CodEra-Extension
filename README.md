@@ -177,18 +177,21 @@ The image enables hosted mode by default (`CODERA_HOSTED_MODE=true`, static-only
 
 ## Deploying the hosted backend
 
-The root [`Dockerfile`](Dockerfile) is ready for any container host that injects `PORT` (defaults to `7860`). It runs `uvicorn main:app --host 0.0.0.0 --port ${PORT:-7860}` from `/app/backend` as a single process. Recommended free option: **Hugging Face Docker Space**.
+The root [`Dockerfile`](Dockerfile) is ready for any container host that injects `PORT` (defaults to `7860`). It runs `uvicorn main:app --host 0.0.0.0 --port ${PORT:-7860}` from `/app/backend` as a single process. Hugging Face currently requires a **PRO subscription** to create Docker Spaces on CPU hardware (a free account gets HTTP 402 `Payment Required` when creating one; Static Spaces are free but cannot run FastAPI). For a free container tier, see **Google Cloud Run** below.
 
-### Hugging Face Docker Space (free CPU tier)
+### Hugging Face Docker Space (requires PRO for Docker Spaces)
 
-1. Create a free account at <https://huggingface.co> and a write token at <https://huggingface.co/settings/tokens>.
-2. Deploy with the helper script (creates/updates the Docker Space, stages only the backend runtime files, and writes the required HF `README.md` front matter with `app_port: 7860`):
+1. Create a Hugging Face account, a **Write** token at <https://huggingface.co/settings/tokens>, and make sure the account has an active PRO subscription if you want a Docker Space.
+2. Put `HF_TOKEN=hf_...` in the repo-root `.env` (loaded by the script) or set `$env:HF_TOKEN`, then deploy with the helper script. It creates/updates the Docker Space, stages only the backend runtime files, and writes the required HF `README.md` front matter with `app_port: 7860`:
    ```powershell
+   # option A: HF_TOKEN=hf_... is already in .env
+   backend\venv312\Scripts\python.exe scripts\deploy_hf_space.py --repo-id shreyavni/codera-backend --wait 600
+   # option B: set it for this shell only
    $env:HF_TOKEN = "hf_..."   # never commit this
    backend\venv312\Scripts\python.exe scripts\deploy_hf_space.py --repo-id shreyavni/codera-backend --wait 600
    ```
-   Or preview the staged files first with `--dry-run`. The Space builds the root `Dockerfile` automatically.
-   If you used a different Space URL, update `DEFAULT_HOSTED_API_BASE` in `extension/background.js` and `extension/popup.js`, and the matching `host_permissions` + `/docs` link in `extension/manifest.json` and `extension/popup.html` (the tests enforce they stay consistent).
+   Or preview the staged files first with `--dry-run`. The Space builds the root `Dockerfile` automatically. If the script prints HTTP 402, the token is valid but the account lacks the PRO/Docker Space entitlement - use a PRO account or deploy the same Dockerfile elsewhere.
+   If you used a different Space URL, update `DEFAULT_HOSTED_API_BASE` in `extension/shared.js`, and the matching `host_permissions` + `/docs` link in `extension/manifest.json` and `extension/popup.html` (the tests enforce they stay consistent).
    Manual alternative: create a **Docker / Blank** Space, then upload `Dockerfile`, `.dockerignore`, and only the runtime files in `backend/` plus a `README.md` whose YAML front matter includes `sdk: docker` and `app_port: 7860`. Do not push the whole repo into the Space, because the root `README.md` is not a Space config and `docs/`/`extension/` are not needed.
 3. Optional Space variables/secret settings (leave provider keys **empty** — users bring their own):
    - `CODERA_HOSTED_MODE=true` (already set in the image)
@@ -198,19 +201,22 @@ The root [`Dockerfile`](Dockerfile) is ready for any container host that injects
 4. Open `https://<owner>-codera-backend.hf.space/health` and confirm `"hosted": true`, `"verification": "static"`, and providers `["gemini", "groq"]`.
 5. Rebuild/publish the extension zip with `scripts/package_extension.py` and verify a review end-to-end from the unpacked extension.
 
-Notes for free Spaces: CPU Spaces sleep after inactivity, so the first request may take several seconds to wake; the popup explains this in its connection error. Container filesystem writes (`/tmp/chroma`, `/tmp/feedback/preferences.jsonl`) are ephemeral and can reset on restart/redeploy. Only static verification runs in hosted mode, so no repository code is executed.
+Notes for Spaces: Spaces can sleep after inactivity, so the first request may take several seconds to wake; the popup explains this in its connection error. Container filesystem writes (`/tmp/chroma`, `/tmp/feedback/preferences.jsonl`) are ephemeral and can reset on restart/redeploy. Only static verification runs in hosted mode, so no repository code is executed.
 
-### Google Cloud Run (alternative)
+### Google Cloud Run (alternative container host)
 
 ```bash
 gcloud run deploy codera-backend \
   --source . \
   --port 7860 \
   --allow-unauthenticated \
+  --memory 1Gi \
+  --cpu 1 \
+  --max-instances 1 \
   --set-env-vars CODERA_HOSTED_MODE=true,CODERA_ALLOWED_ORIGINS=*,DEBUG=false,CHROMA_PERSIST_DIR=/tmp/chroma,FEEDBACK_LOG_PATH=/tmp/feedback/preferences.jsonl
 ```
 
-Then either update `DEFAULT_HOSTED_API_BASE` in the extension to your `https://<service>-<hash>.<region>.run.app` URL or use **Backend → Custom URL** in the popup (the extension requests optional host permission for custom URLs). Cloud Run can scale to multiple instances: the rate limiter/concurrency cap is in-memory per process, so set `--max-instances=1` or `--concurrency` if you rely on those limits. Feedback stored on `/tmp` is per-instance/ephemeral unless you mount storage.
+Cloud Run has a free monthly usage tier (requires a Google Cloud billing account), supports the root `Dockerfile` via `--source .`, and serves HTTPS. Then either update `DEFAULT_HOSTED_API_BASE` in `extension/shared.js`/`extension/manifest.json`/`extension/popup.html` to your `https://<service>-<hash>.<region>.run.app` URL or use **Backend → Custom URL** in the popup (the extension requests optional host permission for custom URLs). Keep `--max-instances=1` so the in-memory rate limiter/concurrency cap covers the whole service; feedback stored on `/tmp` is per-instance/ephemeral unless you mount storage.
 
 ### Hosted safety model
 
@@ -372,7 +378,7 @@ Compares **Single Prompt**, **RAG Only**, and **Full CodEra (Multi-Agent + verif
 ## Notes and limitations
 
 - **Hosted verification is static-only.** The hosted service runs `py_compile`, Ruff diff, and syntax checks; it never executes repository tests. A self-hosted/local backend can additionally run `pytest` in an isolated temp workspace with a separate venv, which is not a full container/VM — do not run untrusted PRs with production secrets available in your environment.
-- **Hosted URL is a placeholder until you deploy.** `https://shreyavni-codera-backend.hf.space` must exist (create the Hugging Face Space and push this repo) or users must enter their own HTTPS backend via **Custom URL**. The extension files and website copy reference this same URL; update them together if you choose a different hostname.
+- **Hosted URL is a placeholder until you deploy.** `https://shreyavni-codera-backend.hf.space` must exist (create the Hugging Face Space with PRO, or deploy the same Dockerfile on Cloud Run/Render and update `DEFAULT_HOSTED_API_BASE`) or users must enter their own HTTPS backend via **Custom URL**. The extension files and website copy reference this same URL; update `extension/shared.js`, `extension/manifest.json`, `extension/popup.html`, README/docs/tests together if you choose a different hostname, then rebuild the ZIP.
 - **Hosted feedback is ephemeral and single-process.** Free container filesystems reset on restart/redeploy; rate limits and the concurrency cap are in-memory per process (set one instance or use external limits when scaling).
 - **Ollama is local-only.** It is hidden in the popup unless the extension is in Local mode (or a localhost Custom URL) and is rejected by the hosted API. Self-hosters can still use Ollama fully offline.
 - Ollama and Groq model quality varies; Gemini 3.5 Flash is the strongest default on the free tier (with Gemini 3.5 Flash-Lite as automatic fallback). If Google retires a model for your API key, set a newer model in the popup's Model override field.
