@@ -141,7 +141,7 @@ class StructuredLLMTests(unittest.TestCase):
             provider="groq", api_key="secret-gsk-test-123", model="m1"
         )
         with (
-            self.assertLogs("codera.llm", level="WARNING") as logs,
+            self.assertLogs("revlo.llm", level="WARNING") as logs,
             self.assertRaises(llm_client.LLMError) as caught,
         ):
             client.generate_comments("review", AgentResponse)

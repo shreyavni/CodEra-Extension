@@ -26,7 +26,7 @@
     return "";
   }
 
-  global.CodEraShared = Object.freeze({
+  global.RevloShared = Object.freeze({
     DEFAULT_HOSTED_API_BASE,
     LOCAL_API_BASE,
     normalizeApiBase,

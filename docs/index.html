@@ -4,15 +4,15 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>CodEra — AI PR Review Agent</title>
+    <title>Revlo PR — AI PR Review Agent</title>
     <meta name="description"
-        content="CodEra is a free, BYOK AI pull request reviewer with repo-aware context, verified fixes, and a closed-loop DPO feedback workflow. Bring your own free Gemini or Groq key — hosted HTTPS API, no localhost." />
+        content="Revlo PR is a free, BYOK AI pull request reviewer with repo-aware context, verified fixes, and a closed-loop DPO feedback workflow. Bring your own free Gemini or Groq key — hosted HTTPS API, no localhost." />
     <meta name="theme-color" content="#ffd21f" />
-    <meta property="og:title" content="CodEra — AI PR Review Agent" />
+    <meta property="og:title" content="Revlo PR — AI PR Review Agent" />
     <meta property="og:description"
         content="Multi-agent PR reviews with repository context, verified fixes, and Accept/Reject DPO feedback. Free, BYOK, hosted HTTPS API." />
     <meta property="og:type" content="website" />
-    <link rel="icon" type="image/png" href="store/icon-128.png" />
+    <link rel="icon" type="image/png" href="store/revlo-favicon.png" />
     <link rel="preload" href="fonts/manrope-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="fonts/space-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="site.css" />
@@ -25,9 +25,11 @@
     <header class="site-header" id="top">
         <div class="scroll-progress" aria-hidden="true"><span id="scrollProgress"></span></div>
         <div class="container header-inner">
-            <a class="brand" href="#top" aria-label="CodEra home">
-                <img src="store/icon-128.png" width="36" height="36" alt="" />
-                <span class="brand-text">CodEra<span class="brand-dot">.</span></span>
+            <a class="brand" href="#top" aria-label="Revlo PR home">
+                <span class="brand-mark" aria-hidden="true">
+                    <img src="store/revlo-mark.png" width="26" height="28" alt="" />
+                </span>
+                <span class="brand-text"><span>Revlo</span><span class="brand-pr">PR</span></span>
                 <span class="brand-badge">v1.2</span>
             </a>
 
@@ -42,7 +44,7 @@
             </nav>
 
             <div class="header-actions">
-                <a class="btn btn-primary btn-sm header-download" href="downloads/codera-extension-v1.2.0.zip" download>
+                <a class="btn btn-primary btn-sm header-download" href="downloads/revlo-extension-v1.2.0.zip" download>
                     <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4"
                         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path d="M12 3v12" />
@@ -60,12 +62,14 @@
     </header>
 
     <main id="main">
-        <section class="hero-wrap" aria-label="CodEra overview">
+        <section class="hero-wrap" aria-label="Revlo PR overview">
             <div class="hero-stage">
                 <div class="stage-meta">
                     <span class="stage-meta-left">
-                        <span class="stage-badge" aria-hidden="true">C</span>
-                        COD ERA · AI PR REVIEW AGENT
+                        <span class="stage-badge" aria-hidden="true">
+                            <img src="store/revlo-mark.png" width="16" height="18" alt="" />
+                        </span>
+                        REVLO PR · AI PR REVIEW AGENT
                     </span>
                     <span class="stage-meta-right">REVIEW SMARTER · SHIP SAFER</span>
                 </div>
@@ -75,12 +79,12 @@
                         <span class="hero-tag"><span class="tag-dot"></span> Free · BYOK · Chrome MV3</span>
                         <h1>WHAT'S<br />FIXED<span class="h1-dot">.</span></h1>
                         <p class="hero-lead">
-                            CodEra reads your repository like an engineer, runs three AI agents over every pull
+                            Revlo PR reads your repository like an engineer, runs three AI agents over every pull
                             request, and verifies each suggested fix before you ever see it. Hosted HTTPS API — no
                             localhost or Python. Then it learns from your Accept / Reject calls.
                         </p>
                         <div class="hero-actions">
-                            <a class="pill-cta" href="downloads/codera-extension-v1.2.0.zip" download>
+                            <a class="pill-cta" href="downloads/revlo-extension-v1.2.0.zip" download>
                                 <span>Download extension</span>
                                 <span class="cta-circle" aria-hidden="true">
                                     <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor"
@@ -99,7 +103,7 @@
                                 View on GitHub
                             </a>
                         </div>
-                        <ul class="hero-proof" aria-label="CodEra highlights">
+                        <ul class="hero-proof" aria-label="Revlo PR highlights">
                             <li><span class="proof-mark" aria-hidden="true">✓</span> 3-agent review</li>
                             <li><span class="proof-mark" aria-hidden="true">✓</span> Verified fixes</li>
                             <li><span class="proof-mark" aria-hidden="true">✓</span> No account needed</li>
@@ -109,7 +113,7 @@
 
                     <div class="hero-stack reveal is-visible">
                         <div class="feature-stack" id="featureStack" role="group" aria-roledescription="carousel"
-                            aria-label="CodEra feature cards — click a card or use the arrow buttons to swap">
+                            aria-label="Revlo PR feature cards — click a card or use the arrow buttons to swap">
 
                             <article class="feature-slide" data-tone="violet" data-pos="0" tabindex="0" role="button"
                                 aria-pressed="true"
@@ -222,7 +226,7 @@
                                     <span class="slide-pill slide-pill-alt">Hosted HTTPS</span>
                                 </div>
                                 <div class="slide-art art-dark art-private">
-                                    <div class="term-row"><span class="term-dot"></span> CodEra API (HTTPS) <b>online</b></div>
+                                    <div class="term-row"><span class="term-dot"></span> Revlo PR API (HTTPS) <b>online</b></div>
                                     <div class="term-row"><span class="term-dot"></span> Gemini / Groq · BYOK</div>
                                     <div class="term-row"><span class="term-dot"></span> no accounts · no analytics</div>
                                     <div class="term-badge">keys sent per request, never stored</div>
@@ -281,7 +285,7 @@
                                     d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.2c-3.4.7-4.1-1.5-4.1-1.5-.5-1.4-1.3-1.8-1.3-1.8-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.6-1.4-5.6-6.1 0-1.3.5-2.4 1.2-3.3-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.2 4.8 18.2 5 18.2 5c.6 1.7.2 2.9.1 3.2.8.9 1.2 2 1.2 3.3 0 4.7-2.9 5.8-5.6 6.1.4.4.8 1.1.8 2.2v3.4c0 .3.2.7.8.6A12 12 0 0 0 12 .5Z" />
                             </svg>
                         </a>
-                        <a class="social-dot" href="downloads/codera-extension-v1.2.0.zip" download
+                        <a class="social-dot" href="downloads/revlo-extension-v1.2.0.zip" download
                             aria-label="Download extension" title="Download extension">
                             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
                                 stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -309,7 +313,7 @@
             </div>
         </section>
 
-        <section class="stats-band" aria-label="CodEra highlights">
+        <section class="stats-band" aria-label="Revlo PR highlights">
             <div class="container stats-grid">
                 <div class="stat">
                     <strong>3 agents</strong>
@@ -321,7 +325,7 @@
                 </div>
                 <div class="stat">
                     <strong>BYOK</strong>
-                    <span>Your key is sent per request and never stored by CodEra</span>
+                    <span>Your key is sent per request and never stored by Revlo PR</span>
                 </div>
                 <div class="stat">
                     <strong>$0 to start</strong>
@@ -332,9 +336,9 @@
 
         <section class="section container" id="features">
             <div class="section-heading reveal">
-                <span class="eyebrow">Why CodEra</span>
+                <span class="eyebrow">Why Revlo PR</span>
                 <h2>Everything a serious review needs,<br /><span class="hl">nothing you have to babysit.</span></h2>
-                <p>Most AI reviewers only see the diff. CodEra understands the repository, checks its own work, and
+                <p>Most AI reviewers only see the diff. Revlo PR understands the repository, checks its own work, and
                     turns your decisions into training data for a reviewer that is truly yours.</p>
             </div>
 
@@ -417,7 +421,7 @@
                     </div>
                     <h3>Bring your own key</h3>
                     <p>Keys stay in Chrome local storage and are sent over HTTPS only with each review request — used
-                        in memory and never written to disk by the CodEra API. No accounts, no telemetry, no analytics.
+                        in memory and never written to disk by the Revlo PR API. No accounts, no telemetry, no analytics.
                         Self-host for offline Ollama.</p>
                 </article>
 
@@ -456,7 +460,7 @@
                 <div class="section-heading reveal">
                     <span class="eyebrow">How it works</span>
                     <h2>From pull request to verified fix in four steps</h2>
-                    <p>The extension is the friendly UI. The free hosted CodEra API on Render handles repository
+                    <p>The extension is the friendly UI. The free hosted Revlo PR API on Render handles repository
                         retrieval, multi-agent review, and static fix verification over HTTPS.</p>
                 </div>
 
@@ -517,7 +521,7 @@
                         </div>
                         <div class="terminal-body"><code id="setupCommand"><span class="t-comment"># no local server needed — the extension calls the free hosted HTTPS API</span>
 <span class="t-prompt">POST</span> <span class="t-path">https://shreyavni-codera-backend.onrender.com/review</span>
-<span class="t-cmd">X-Codera-Client-Id: &lt;anonymous-install-id&gt;</span>
+<span class="t-cmd">X-Revlo-Client-Id: &lt;anonymous-install-id&gt;</span>
 <span class="t-cmd">{ "pr_url": "https://github.com/owner/repo/pull/123",</span>
 <span class="t-cmd">  "provider": "gemini", "api_key": "&lt;your-key&gt;" }</span>
 
@@ -544,21 +548,21 @@
                 <button class="showcase-tab is-active" type="button" role="tab" aria-selected="true"
                     data-image="store/screenshot-1-review-1280x800.png" data-title="Review panel on GitHub"
                     data-desc="Severity filters, confidence, verified fixes, and Accept / Reject controls."
-                    data-alt="CodEra review panel on a GitHub PR with severity filters and verified fixes."
+                    data-alt="Revlo PR review panel on a GitHub PR with severity filters and verified fixes."
                     data-target="showcaseImage">
                     Review panel
                 </button>
                 <button class="showcase-tab" type="button" role="tab" aria-selected="false"
                     data-image="store/screenshot-2-settings-1280x800.png" data-title="Settings popup"
                     data-desc="Hosted API health, Gemini / Groq BYOK tabs, optional local/custom backend, and GitHub posting."
-                    data-alt="CodEra extension settings popup with provider tabs and a hosted API connected status."
+                    data-alt="Revlo PR extension settings popup with provider tabs and a hosted API connected status."
                     data-target="showcaseImage">
                     Settings popup
                 </button>
                 <button class="showcase-tab" type="button" role="tab" aria-selected="false"
                     data-image="store/screenshot-3-feedback-1280x800.png" data-title="Accept &amp; Reject feedback"
-                    data-desc="Feedback is stored per installation on the CodEra API and visible in the Feedback / DPO popup tab."
-                    data-alt="CodEra review panel showing an accepted finding saved to DPO feedback."
+                    data-desc="Feedback is stored per installation on the Revlo PR API and visible in the Feedback / DPO popup tab."
+                    data-alt="Revlo PR review panel showing an accepted finding saved to DPO feedback."
                     data-target="showcaseImage">
                     Feedback / DPO
                 </button>
@@ -568,7 +572,7 @@
                 <div class="showcase-frame">
                     <button class="showcase-open" id="showcaseOpen" type="button" aria-label="Open screenshot full size">
                         <img id="showcaseImage" src="store/screenshot-1-review-1280x800.png" width="1280" height="800"
-                            alt="CodEra review panel on a GitHub PR with device severity filters and verified fixes." />
+                            alt="Revlo PR review panel on a GitHub PR with device severity filters and verified fixes." />
                     </button>
                     <span class="zoom-hint" aria-hidden="true">
                         <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor"
@@ -591,11 +595,11 @@
             <div class="download-card reveal">
                 <div class="download-copy">
                     <span class="eyebrow">Get started free</span>
-                    <h2>Bring CodEra to your <em>pull requests.</em></h2>
+                    <h2>Bring Revlo PR to your <em>pull requests.</em></h2>
                     <p>Download the Chrome extension, load it unpacked, and paste a free Gemini or Groq key. No
-                        localhost, no Python, no CodEra account — just bring your own key.</p>
+                        localhost, no Python, no Revlo PR account — just bring your own key.</p>
                     <div class="download-actions">
-                        <a class="btn btn-primary btn-lg" href="downloads/codera-extension-v1.2.0.zip" download>
+                        <a class="btn btn-primary btn-lg" href="downloads/revlo-extension-v1.2.0.zip" download>
                             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
                                 stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                 <path d="M12 3v12" />
@@ -653,21 +657,21 @@
             </div>
 
             <div class="faq-list reveal">
-                <details class="faq-item" name="codera-faq">
-                    <summary>Is CodEra really free?</summary>
-                    <p class="faq-answer">Yes. CodEra is free to use, fork, and modify under the CodEra
+                <details class="faq-item" name="revlo-faq">
+                    <summary>Is Revlo PR really free?</summary>
+                    <p class="faq-answer">Yes. Revlo PR is free to use, fork, and modify under the Revlo PR
                         Non-Commercial License — you may not sell it or claim it as your own work, and you must keep
                         attribution to the original project. The default hosted backend runs on Render's free web
                         tier (no credit card or paid Render plan), and it works with Google Gemini's free tier and
-                        Groq's free tier — no paid infrastructure or CodEra subscription is required. Render sleeps
+                        Groq's free tier — no paid infrastructure or Revlo PR subscription is required. Render sleeps
                         the free service after 15 minutes idle, so the first request may take about a minute to wake.
                         You only pay if you choose a paid AI provider tier on your own. Self-hosters can also use
                         Ollama.</p>
                 </details>
-                <details class="faq-item" name="codera-faq">
+                <details class="faq-item" name="revlo-faq">
                     <summary>Where does my code go?</summary>
                     <p class="faq-answer">When you run a review, the extension sends the PR URL, your settings, and
-                        your provider key over HTTPS to the hosted CodEra API on Render. That API fetches the PR and
+                        your provider key over HTTPS to the hosted Revlo PR API on Render. That API fetches the PR and
                         repository snapshot from GitHub, retrieves relevant context in an ephemeral server workspace
                         (lightweight lexical retrieval on the free tier; Jina embeddings + ChromaDB when self-hosted),
                         and sends review prompts only to the AI provider you select (Gemini or Groq). Your API key is
@@ -676,28 +680,28 @@
                         hosted storage is ephemeral. No accounts, no analytics, no telemetry. You can also self-host
                         the included Docker backend or run it locally with Ollama.</p>
                 </details>
-                <details class="faq-item" name="codera-faq">
+                <details class="faq-item" name="revlo-faq">
                     <summary>Is my API key stored on the server?</summary>
                     <p class="faq-answer">No. Your provider key is stored only in <code>chrome.storage.local</code> in
-                        your browser and sent with each review request over HTTPS. The CodEra backend uses it in memory
+                        your browser and sent with each review request over HTTPS. The Revlo PR backend uses it in memory
                         for that request and never writes it to disk; server-side provider keys are left empty. The
                         optional GitHub token is handled the same way.</p>
                 </details>
-                <details class="faq-item" name="codera-faq">
+                <details class="faq-item" name="revlo-faq">
                     <summary>Do I need to run anything locally?</summary>
                     <p class="faq-answer">No. Download the zip, load it unpacked in Chrome, paste a free Gemini or Groq
                         key, and review PRs. Running Python or uvicorn is optional and only needed if you want to
                         self-host the backend or use Ollama offline. The same Dockerfile can deploy your own hosted
                         instance, and the popup has a Local or Custom URL connection option.</p>
                 </details>
-                <details class="faq-item" name="codera-faq">
+                <details class="faq-item" name="revlo-faq">
                     <summary>What do Accept and Reject mean for DPO training?</summary>
                     <p class="faq-answer"><strong>Accept</strong> prefers the suggested fix over the original code.
                         <strong>Reject (false positive or bad fix)</strong> prefers the original code over the
                         suggestion. Each finding is stored once with its latest decision, so changing your mind never
                         creates contradictory training pairs.</p>
                 </details>
-                <details class="faq-item" name="codera-faq">
+                <details class="faq-item" name="revlo-faq">
                     <summary>Which AI models are supported?</summary>
                     <p class="faq-answer">Gemini defaults to <code>gemini-3.5-flash</code> with
                         <code>gemini-3.5-flash-lite</code> as fallback and Groq defaults to
@@ -705,14 +709,14 @@
                         <code>qwen2.5-coder:7b</code>) is available only when you self-host or switch to a local
                         backend. Each provider has a Model override field in the popup.</p>
                 </details>
-                <details class="faq-item" name="codera-faq">
-                    <summary>Can CodEra post review comments back to GitHub?</summary>
+                <details class="faq-item" name="revlo-faq">
+                    <summary>Can Revlo PR post review comments back to GitHub?</summary>
                     <p class="faq-answer">Yes, optionally. Add a GitHub token in the popup and enable “Post comments to
                         GitHub.” Only verified fixes are posted inline, with an automatic summary-review
                         fallback if GitHub rejects inline comments. Posting is off by default and requires your own
                         GitHub token.</p>
                 </details>
-                <details class="faq-item" name="codera-faq">
+                <details class="faq-item" name="revlo-faq">
                     <summary>Why is the first review slower after a break?</summary>
                     <p class="faq-answer">The default hosted API runs on Render's free web tier, which spins down after
                         15 minutes without traffic. The next request wakes it in about a minute; the popup shows a
@@ -731,7 +735,7 @@
                     <h2>Review smarter.<br /><span class="footer-hl">Ship safer.</span></h2>
                 </div>
                 <div class="footer-cta-actions">
-                    <a class="btn btn-primary btn-lg" href="downloads/codera-extension-v1.2.0.zip" download>
+                    <a class="btn btn-primary btn-lg" href="downloads/revlo-extension-v1.2.0.zip" download>
                         <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor"
                             stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <path d="M12 3v12" />
@@ -753,9 +757,11 @@
 
             <div class="footer-grid">
                 <div class="footer-brand">
-                    <a class="brand" href="#top" aria-label="CodEra home">
-                        <img src="store/icon-128.png" width="34" height="34" alt="" />
-                        <span class="brand-text">CodEra<span class="brand-dot">.</span></span>
+                    <a class="brand" href="#top" aria-label="Revlo PR home">
+                        <span class="brand-mark" aria-hidden="true">
+                            <img src="store/revlo-mark.png" width="24" height="26" alt="" />
+                        </span>
+                        <span class="brand-text"><span>Revlo</span><span class="brand-pr">PR</span></span>
                     </a>
                     <p>Free, open-source, multi-agent pull request reviews with verified fixes and a closed-loop DPO
                         workflow. Bring your own key — your code stays yours.</p>
@@ -772,7 +778,7 @@
                                     d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.2c-3.4.7-4.1-1.5-4.1-1.5-.5-1.4-1.3-1.8-1.3-1.8-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.6-1.4-5.6-6.1 0-1.3.5-2.4 1.2-3.3-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.2 4.8 18.2 5 18.2 5c.6 1.7.2 2.9.1 3.2.8.9 1.2 2 1.2 3.3 0 4.7-2.9 5.8-5.6 6.1.4.4.8 1.1.8 2.2v3.4c0 .3.2.7.8.6A12 12 0 0 0 12 .5Z" />
                             </svg>
                         </a>
-                        <a class="social-dot" href="downloads/codera-extension-v1.2.0.zip" download
+                        <a class="social-dot" href="downloads/revlo-extension-v1.2.0.zip" download
                             aria-label="Download extension" title="Download extension">
                             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
                                 stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -796,7 +802,7 @@
                         <li><a href="#features">Features</a></li>
                         <li><a href="#how-it-works">How it works</a></li>
                         <li><a href="#showcase">UI showcase</a></li>
-                        <li><a href="downloads/codera-extension-v1.2.0.zip" download>Download extension</a></li>
+                        <li><a href="downloads/revlo-extension-v1.2.0.zip" download>Download extension</a></li>
                     </ul>
                 </div>
                 <div class="footer-col">
@@ -822,7 +828,7 @@
             </div>
 
             <div class="footer-bottom">
-                <span>© 2026 CodEra contributors · Non-Commercial License</span>
+                <span>© 2026 Revlo PR contributors · Non-Commercial License</span>
                 <span class="footer-status"><i aria-hidden="true"></i> Free Render tier may take ~1 min to wake</span>
                 <a class="footer-top-link" href="#top">Back to top ↑</a>
             </div>

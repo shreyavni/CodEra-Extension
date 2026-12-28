@@ -2,7 +2,7 @@ import argparse
 import logging
 from pathlib import Path
 
-logger = logging.getLogger("codera.train_dpo")
+logger = logging.getLogger("revlo.train_dpo")
 
 
 def train_dpo(
@@ -79,12 +79,12 @@ def train_dpo(
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(
-        description="Fine-tune a local causal LM from CodEra DPO preferences."
+        description="Fine-tune a local causal LM from Revlo PR DPO preferences."
     )
     parser.add_argument(
         "--dataset",
         type=Path,
-        default=Path("codera-dpo-dataset.jsonl"),
+        default=Path("revlo-dpo-dataset.jsonl"),
     )
     parser.add_argument("--model", default="Qwen/Qwen2.5-Coder-3B-Instruct")
     parser.add_argument("--output", type=Path, default=Path("feedback/dpo-model"))

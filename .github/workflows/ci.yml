@@ -35,5 +35,5 @@ jobs:
       - name: Upload extension package
         uses: actions/upload-artifact@v4
         with:
-          name: codera-extension
+          name: revlo-extension
           path: dist/*.zip

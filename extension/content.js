@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const CACHE_KEY = "coderaReviewCache";
+  const CACHE_KEY = "revloReviewCache";
   const DECISIONS_KEY = "reviewDecisions";
   const MAX_CACHED_PRS = 8;
   const PANEL_CSS_URL = chrome.runtime.getURL("panel.css");
@@ -17,11 +17,10 @@
     "Finalizing the review (large repos can take a few minutes)…",
   ];
 
-  const SHIELD_SVG =
-    '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
-    '<path d="M12 2.5 4.5 5.5v6.1c0 4.6 3.1 8.4 7.5 9.9 4.4-1.5 7.5-5.3 7.5-9.9V5.5L12 2.5Z" fill="currentColor"/>' +
-    '<path d="m8.4 12.1 2.5 2.5 4.8-4.9" stroke="#312e81" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>' +
-    "</svg>";
+  const BRAND_MARK =
+    '<img src="data:image/png;base64,' +
+    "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" +
+    '" width="22" height="24" alt="" aria-hidden="true">';
   const REFRESH_SVG =
     '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
     '<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5v6h-6"/></svg>';
@@ -90,7 +89,7 @@
       const timer = setTimeout(() => {
         if (settled) return;
         settled = true;
-        reject(new Error("Timed out waiting for the CodEra backend. Check your connection and try again."));
+        reject(new Error("Timed out waiting for the Revlo PR backend. Check your connection and try again."));
       }, timeoutMs);
 
       const finish = (callback) => {
@@ -148,7 +147,7 @@
     };
 
     try {
-      port = chrome.runtime.connect({ name: "codera-review" });
+      port = chrome.runtime.connect({ name: "revlo-review" });
     } catch {
       rejectPromise(new Error("Extension was updated. Please refresh this page."));
       return { promise, cancel: () => {} };
@@ -172,7 +171,7 @@
       settled = true;
       cleanup();
       rejectPromise(
-        new Error("The connection to the CodEra worker was interrupted. Keep the tab open and retry.")
+        new Error("The connection to the Revlo PR worker was interrupted. Keep the tab open and retry.")
       );
     });
 
@@ -402,64 +401,64 @@
       return;
     }
 
-    const stale = document.getElementById("codera-root-host");
+    const stale = document.getElementById("revlo-root-host");
     if (stale) stale.remove();
 
     host = document.createElement("div");
-    host.id = "codera-root-host";
+    host.id = "revlo-root-host";
     host.setAttribute("data-theme", "dark");
     shadow = host.attachShadow({ mode: "open" });
     shadow.innerHTML = `
       <link rel="stylesheet" href="${PANEL_CSS_URL}" />
-      <button class="launcher" id="codera-launcher" type="button" aria-label="Open CodEra pull request review">
-        <span class="launcher-mark">${SHIELD_SVG}</span>
+      <button class="launcher" id="revlo-launcher" type="button" aria-label="Open Revlo PR pull request review">
+        <span class="launcher-mark">${BRAND_MARK}</span>
         <span class="launcher-spinner" aria-hidden="true"></span>
-        <span class="launcher-text" id="codera-launcher-text">Review PR</span>
+        <span class="launcher-text" id="revlo-launcher-text">Review PR</span>
       </button>
-      <section class="panel" id="codera-panel" role="dialog" aria-modal="false" aria-label="CodEra AI review" hidden>
+      <section class="panel" id="revlo-panel" role="dialog" aria-modal="false" aria-label="Revlo PR AI review" hidden>
         <header class="panel-header">
           <div class="brand">
-            <span class="brand-mark">${SHIELD_SVG}</span>
+            <span class="brand-mark">${BRAND_MARK}</span>
             <div class="brand-text">
-              <div class="brand-title">CodEra Review</div>
-              <div class="brand-sub" id="codera-panel-sub">Pull request</div>
+              <div class="brand-title">Revlo <span class="brand-pr">PR</span> Review</div>
+              <div class="brand-sub" id="revlo-panel-sub">Pull request</div>
             </div>
           </div>
           <div class="panel-actions">
-            <button type="button" class="icon-btn" id="codera-rerun-btn" title="Re-run review" aria-label="Re-run review" hidden>${REFRESH_SVG}</button>
-            <button type="button" class="icon-btn" id="codera-close-btn" title="Close" aria-label="Close review panel">${CLOSE_SVG}</button>
+            <button type="button" class="icon-btn" id="revlo-rerun-btn" title="Re-run review" aria-label="Re-run review" hidden>${REFRESH_SVG}</button>
+            <button type="button" class="icon-btn" id="revlo-close-btn" title="Close" aria-label="Close review panel">${CLOSE_SVG}</button>
           </div>
         </header>
-        <div class="panel-body" id="codera-panel-body">
-          <div class="view-loading" id="codera-view-loading" hidden>
+        <div class="panel-body" id="revlo-panel-body">
+          <div class="view-loading" id="revlo-view-loading" hidden>
             <div class="spinner" aria-hidden="true"></div>
             <div class="loading-title">Reviewing pull request…</div>
-            <div class="loading-step" id="codera-loading-step"></div>
-            <div class="loading-elapsed" id="codera-loading-elapsed">0:00 elapsed</div>
+            <div class="loading-step" id="revlo-loading-step"></div>
+            <div class="loading-elapsed" id="revlo-loading-elapsed">0:00 elapsed</div>
             <div class="loading-note">Large repositories can take 1–3 minutes. Keep this tab open.</div>
-            <button type="button" class="btn btn-ghost" id="codera-cancel-btn">Cancel review</button>
+            <button type="button" class="btn btn-ghost" id="revlo-cancel-btn">Cancel review</button>
           </div>
-          <div class="view-error" id="codera-view-error" hidden>
+          <div class="view-error" id="revlo-view-error" hidden>
             <div class="error-icon" aria-hidden="true">!</div>
             <div class="error-title">Review failed</div>
-            <div class="error-message" id="codera-error-message"></div>
-            <button type="button" class="btn btn-primary" id="codera-retry-btn">Try again</button>
+            <div class="error-message" id="revlo-error-message"></div>
+            <button type="button" class="btn btn-primary" id="revlo-retry-btn">Try again</button>
           </div>
-          <div class="view-result" id="codera-view-result" hidden>
-            <div class="banner" id="codera-banner" hidden></div>
-            <div class="summary" id="codera-summary"></div>
-            <div class="filters" id="codera-filters" role="group" aria-label="Filter issues"></div>
-            <div class="decision-legend" id="codera-decision-legend" hidden>
+          <div class="view-result" id="revlo-view-result" hidden>
+            <div class="banner" id="revlo-banner" hidden></div>
+            <div class="summary" id="revlo-summary"></div>
+            <div class="filters" id="revlo-filters" role="group" aria-label="Filter issues"></div>
+            <div class="decision-legend" id="revlo-decision-legend" hidden>
               <strong>Your feedback trains DPO:</strong> Accept prefers the suggested fix · Reject
               (false positive or bad fix) prefers the original code.
             </div>
-            <div class="issues" id="codera-issues"></div>
-            <div class="empty" id="codera-empty" hidden></div>
+            <div class="issues" id="revlo-issues"></div>
+            <div class="empty" id="revlo-empty" hidden></div>
           </div>
         </div>
         <footer class="panel-footer">
-          <span>CodEra API · keys sent per request</span>
-          <span>Provider keys never stored by CodEra</span>
+          <span>Revlo PR API · keys sent per request</span>
+          <span>Provider keys never stored by Revlo PR</span>
         </footer>
       </section>
     `;
@@ -467,27 +466,27 @@
 
     const byId = (id) => shadow.getElementById(id);
     els = {
-      launcher: byId("codera-launcher"),
-      launcherText: byId("codera-launcher-text"),
-      panel: byId("codera-panel"),
-      panelSub: byId("codera-panel-sub"),
-      panelBody: byId("codera-panel-body"),
-      rerunBtn: byId("codera-rerun-btn"),
-      closeBtn: byId("codera-close-btn"),
-      viewLoading: byId("codera-view-loading"),
-      viewError: byId("codera-view-error"),
-      viewResult: byId("codera-view-result"),
-      loadingStep: byId("codera-loading-step"),
-      loadingElapsed: byId("codera-loading-elapsed"),
-      cancelBtn: byId("codera-cancel-btn"),
-      errorMessage: byId("codera-error-message"),
-      retryBtn: byId("codera-retry-btn"),
-      banner: byId("codera-banner"),
-      summary: byId("codera-summary"),
-      filters: byId("codera-filters"),
-      decisionLegend: byId("codera-decision-legend"),
-      issues: byId("codera-issues"),
-      empty: byId("codera-empty"),
+      launcher: byId("revlo-launcher"),
+      launcherText: byId("revlo-launcher-text"),
+      panel: byId("revlo-panel"),
+      panelSub: byId("revlo-panel-sub"),
+      panelBody: byId("revlo-panel-body"),
+      rerunBtn: byId("revlo-rerun-btn"),
+      closeBtn: byId("revlo-close-btn"),
+      viewLoading: byId("revlo-view-loading"),
+      viewError: byId("revlo-view-error"),
+      viewResult: byId("revlo-view-result"),
+      loadingStep: byId("revlo-loading-step"),
+      loadingElapsed: byId("revlo-loading-elapsed"),
+      cancelBtn: byId("revlo-cancel-btn"),
+      errorMessage: byId("revlo-error-message"),
+      retryBtn: byId("revlo-retry-btn"),
+      banner: byId("revlo-banner"),
+      summary: byId("revlo-summary"),
+      filters: byId("revlo-filters"),
+      decisionLegend: byId("revlo-decision-legend"),
+      issues: byId("revlo-issues"),
+      empty: byId("revlo-empty"),
     };
 
     els.launcher.addEventListener("click", handleLauncherClick);
@@ -628,7 +627,7 @@
       : "hosted";
     if (provider === "ollama" && backendMode !== "local") {
       showError(
-        "Ollama is only available with a local backend.\n\nOpen the CodEra popup, choose Gemini or Groq (or switch the connection to Local), and press Save."
+        "Ollama is only available with a local backend.\n\nOpen the Revlo PR popup, choose Gemini or Groq (or switch the connection to Local), and press Save."
       );
       return;
     }
@@ -640,7 +639,7 @@
         : String(providerKeys[provider] || settings.apiKey || settings.geminiKey || "").trim();
     if (provider !== "ollama" && !apiKey) {
       showError(
-        `No API key saved for ${PROVIDER_LABELS[provider] || provider}.\n\nClick the CodEra icon in your browser toolbar, add your API key, and press Save.`
+        `No API key saved for ${PROVIDER_LABELS[provider] || provider}.\n\nClick the Revlo PR icon in your browser toolbar, add your API key, and press Save.`
       );
       return;
     }
@@ -1083,7 +1082,7 @@
       await storageSet({ [DECISIONS_KEY]: state.decisions });
       try {
         const response = await sendBackgroundMessage({
-          type: "codera:feedback",
+          type: "revlo:feedback",
           payload: {
             pr_url: state.prUrl || result.prUrl,
             filename: comment.filename || "",

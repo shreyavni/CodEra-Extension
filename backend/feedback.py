@@ -8,10 +8,10 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-logger = logging.getLogger("codera.feedback")
+logger = logging.getLogger("revlo.feedback")
 
 DEFAULT_CLIENT_ID = "local"
-DPO_FILENAME = "codera-dpo-dataset.jsonl"
+DPO_FILENAME = "revlo-dpo-dataset.jsonl"
 
 
 class FeedbackRequest(BaseModel):

@@ -1,5 +1,5 @@
 /* Host element lives in the page DOM; everything inside it is isolated in a shadow root. */
-#codera-root-host {
+#revlo-root-host {
   all: initial;
   display: block;
   position: fixed;
@@ -10,6 +10,6 @@
   z-index: 2147483000;
 }
 
-#codera-root-host[data-hidden="true"] {
+#revlo-root-host[data-hidden="true"] {
   display: none;
 }

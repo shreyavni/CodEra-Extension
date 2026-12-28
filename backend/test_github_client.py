@@ -84,14 +84,14 @@ class GithubClientTests(unittest.TestCase):
 
     def test_hosted_archive_limit_is_lower_and_env_overridable(self):
         with unittest.mock.patch.dict(
-            os.environ, {"CODERA_HOSTED_MODE": "true"}, clear=True
+            os.environ, {"REVLO_HOSTED_MODE": "true"}, clear=True
         ):
             self.assertEqual(
                 github_client.max_archive_bytes(),
                 github_client.HOSTED_MAX_ARCHIVE_MB * 1024 * 1024,
             )
         with unittest.mock.patch.dict(
-            os.environ, {"CODERA_HOSTED_MODE": "false"}, clear=True
+            os.environ, {"REVLO_HOSTED_MODE": "false"}, clear=True
         ):
             self.assertEqual(
                 github_client.max_archive_bytes(),
@@ -99,7 +99,7 @@ class GithubClientTests(unittest.TestCase):
             )
         with unittest.mock.patch.dict(
             os.environ,
-            {"CODERA_HOSTED_MODE": "true", "CODERA_MAX_ARCHIVE_MB": "7"},
+            {"REVLO_HOSTED_MODE": "true", "REVLO_MAX_ARCHIVE_MB": "7"},
             clear=True,
         ):
             self.assertEqual(github_client.max_archive_bytes(), 7 * 1024 * 1024)

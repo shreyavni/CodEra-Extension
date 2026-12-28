@@ -5,7 +5,7 @@
 #
 # Free-plan notes:
 # - Spins down after 15 minutes without traffic; first request may take ~1 minute to wake.
-# - 512 MB RAM / 0.1 CPU, so CODERA_LIGHTWEIGHT_MODE=true uses lexical repo retrieval
+# - 512 MB RAM / 0.1 CPU, so REVLO_LIGHTWEIGHT_MODE=true uses lexical repo retrieval
 #   instead of loading ONNX embeddings + ChromaDB.
 # - Ephemeral filesystem: /tmp feedback/chroma data resets on spin-down/redeploy.
 # - 750 instance hours + 5 GB bandwidth per month. Without a payment method, Render
@@ -23,23 +23,23 @@ services:
     envVars:
       - key: PYTHON_VERSION
         value: "3.12.8"
-      - key: CODERA_HOSTED_MODE
+      - key: REVLO_HOSTED_MODE
         value: "true"
-      - key: CODERA_LIGHTWEIGHT_MODE
+      - key: REVLO_LIGHTWEIGHT_MODE
         value: "true"
-      - key: CODERA_ALLOWED_ORIGINS
+      - key: REVLO_ALLOWED_ORIGINS
         value: "*"
-      - key: CODERA_MAX_CONCURRENT_REVIEWS
+      - key: REVLO_MAX_CONCURRENT_REVIEWS
         value: "1"
-      - key: CODERA_MAX_ARCHIVE_MB
+      - key: REVLO_MAX_ARCHIVE_MB
         value: "10"
-      - key: CODERA_MAX_REQUEST_BYTES
+      - key: REVLO_MAX_REQUEST_BYTES
         value: "1000000"
-      - key: CODERA_RATE_LIMIT_REVIEWS
+      - key: REVLO_RATE_LIMIT_REVIEWS
         value: "10"
-      - key: CODERA_RATE_LIMIT_FEEDBACK
+      - key: REVLO_RATE_LIMIT_FEEDBACK
         value: "60"
-      - key: CODERA_RATE_LIMIT_WINDOW_SECONDS
+      - key: REVLO_RATE_LIMIT_WINDOW_SECONDS
         value: "300"
       - key: CHROMA_PERSIST_DIR
         value: /tmp/chroma

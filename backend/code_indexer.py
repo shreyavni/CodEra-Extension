@@ -22,7 +22,7 @@ except (ImportError, OSError):  # pragma: no cover - depends on host DLL policy
             "tree_sitter_language_pack is unavailable on this machine."
         )
 
-logger = logging.getLogger("codera.code_indexer")
+logger = logging.getLogger("revlo.code_indexer")
 
 LANGUAGE_BY_EXTENSION = {
     ".py": "python",

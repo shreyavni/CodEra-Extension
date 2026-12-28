@@ -1,5 +1,5 @@
 /**
- * CodEra MV3 service worker.
+ * Revlo PR MV3 service worker.
  *
  * All backend traffic goes through this worker so requests are not subject to
  * GitHub's page CSP / CORS rules. Long-running reviews use a long-lived port
@@ -8,12 +8,12 @@
 
 importScripts("shared.js");
 
-const { DEFAULT_HOSTED_API_BASE, LOCAL_API_BASE, normalizeApiBase } = globalThis.CodEraShared;
+const { DEFAULT_HOSTED_API_BASE, LOCAL_API_BASE, normalizeApiBase } = globalThis.RevloShared;
 const REVIEW_TIMEOUT_MS = 12 * 60 * 1000;
 const FEEDBACK_TIMEOUT_MS = 20 * 1000;
 const HEALTH_TIMEOUT_MS = 6000;
 const HOSTED_WAKE_TIMEOUT_MS = 75 * 1000;
-const CLIENT_ID_KEY = "coderaClientId";
+const CLIENT_ID_KEY = "revloClientId";
 const BACKEND_START_HINT =
   "Start it from the backend folder: .\\venv312\\Scripts\\python.exe -m uvicorn main:app --host 127.0.0.1 --port 8000";
 
@@ -87,9 +87,9 @@ function friendlyError(error, config) {
     )
   ) {
     if (config && config.mode === "local") {
-      return `Cannot reach the local CodEra backend at ${config.apiBase}. Make sure the server is running.\n${BACKEND_START_HINT}`;
+      return `Cannot reach the local Revlo PR backend at ${config.apiBase}. Make sure the server is running.\n${BACKEND_START_HINT}`;
     }
-    return `Cannot reach the CodEra backend at ${
+    return `Cannot reach the Revlo PR backend at ${
       config ? config.apiBase : DEFAULT_HOSTED_API_BASE
     }. Check your internet connection, then press Refresh. If you self-host, update the Backend settings in the popup.`;
   }
@@ -139,7 +139,7 @@ async function requestJson(path, { method = "GET", body, timeoutMs = 20000, sign
     try {
       const headers = {
         Accept: "application/json",
-        "X-Codera-Client-Id": clientId,
+        "X-Revlo-Client-Id": clientId,
       };
       if (body) headers["Content-Type"] = "application/json";
       response = await fetch(`${config.apiBase}${path}`, {
@@ -153,7 +153,7 @@ async function requestJson(path, { method = "GET", body, timeoutMs = 20000, sign
       if (controller.signal.aborted) {
         throw configError(
           new Error(
-            `The CodEra backend did not respond within ${Math.round(effectiveTimeoutMs / 1000)} seconds.`
+            `The Revlo PR backend did not respond within ${Math.round(effectiveTimeoutMs / 1000)} seconds.`
           ),
           config
         );
@@ -172,10 +172,10 @@ async function requestJson(path, { method = "GET", body, timeoutMs = 20000, sign
     if (!response.ok) {
       let detail = data && (data.detail || data.message);
       if (detail && typeof detail !== "string") detail = JSON.stringify(detail);
-      throw new Error(detail || `CodEra backend error (HTTP ${response.status}).`);
+      throw new Error(detail || `Revlo PR backend error (HTTP ${response.status}).`);
     }
     if (data === null) {
-      throw new Error("The CodEra backend returned an unexpected response.");
+      throw new Error("The Revlo PR backend returned an unexpected response.");
     }
     return { data, config };
   } catch (error) {
@@ -201,14 +201,14 @@ function responseFromError(error) {
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (!message || typeof message !== "object") return undefined;
 
-  if (message.type === "codera:health") {
+  if (message.type === "revlo:health") {
     requestJson("/health", { timeoutMs: HEALTH_TIMEOUT_MS })
       .then(({ data, config }) => sendResponse({ ok: true, data, config }))
       .catch((error) => sendResponse(responseFromError(error)));
     return true;
   }
 
-  if (message.type === "codera:feedback") {
+  if (message.type === "revlo:feedback") {
     requestJson("/feedback", {
       method: "POST",
       body: message.payload,
@@ -219,14 +219,14 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     return true;
   }
 
-  if (message.type === "codera:feedback-list") {
+  if (message.type === "revlo:feedback-list") {
     requestJson("/feedback", { timeoutMs: FEEDBACK_TIMEOUT_MS })
       .then(({ data, config }) => sendResponse({ ok: true, data, config }))
       .catch((error) => sendResponse(responseFromError(error)));
     return true;
   }
 
-  if (message.type === "codera:feedback-remove") {
+  if (message.type === "revlo:feedback-remove") {
     requestJson("/feedback", {
       method: "DELETE",
       body: message.payload,
@@ -237,7 +237,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     return true;
   }
 
-  if (message.type === "codera:feedback-export") {
+  if (message.type === "revlo:feedback-export") {
     requestJson("/feedback/export-dpo", {
       method: "POST",
       body: {},
@@ -252,7 +252,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
 });
 
 chrome.runtime.onConnect.addListener((port) => {
-  if (port.name !== "codera-review") return;
+  if (port.name !== "revlo-review") return;
 
   const controller = new AbortController();
   let finished = false;

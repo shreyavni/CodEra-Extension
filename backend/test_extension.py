@@ -55,8 +55,8 @@ class ExtensionPackageTests(unittest.TestCase):
         self.assertIsNotNone(match)
         hosted_url = match.group(1)
         self.assertTrue(hosted_url.startswith("https://"))
-        self.assertIn("CodEraShared", background_js)
-        self.assertIn("CodEraShared", popup_js)
+        self.assertIn("RevloShared", background_js)
+        self.assertIn("RevloShared", popup_js)
         self.assertIn('importScripts("shared.js")', background_js)
         self.assertIn('src="shared.js"', popup_html)
         self.assertIn(f"{hosted_url}/*", manifest["host_permissions"])
@@ -75,8 +75,8 @@ class ExtensionPackageTests(unittest.TestCase):
         for expected in (
             "plan: free",
             "runtime: python",
-            "CODERA_HOSTED_MODE",
-            "CODERA_LIGHTWEIGHT_MODE",
+            "REVLO_HOSTED_MODE",
+            "REVLO_LIGHTWEIGHT_MODE",
             "backend/requirements-hosted.txt",
             "healthCheckPath: /health",
         ):
@@ -114,8 +114,8 @@ class ExtensionPackageTests(unittest.TestCase):
 
     def test_content_script_uses_background_worker(self):
         content_js = (EXTENSION_DIR / "content.js").read_text(encoding="utf-8")
-        self.assertIn("codera-review", content_js)
-        self.assertIn("codera:feedback", content_js)
+        self.assertIn("revlo-review", content_js)
+        self.assertIn("revlo:feedback", content_js)
         self.assertNotIn("http://127.0.0.1:8000/review", content_js)
 
     def test_feedback_dpo_ui_and_worker_wiring(self):
@@ -144,9 +144,9 @@ class ExtensionPackageTests(unittest.TestCase):
         self.assertIn("Export DPO dataset", popup_html)
         self.assertIn("createFeedbackController", popup_js)
         for message_type in (
-            "codera:feedback-list",
-            "codera:feedback-remove",
-            "codera:feedback-export",
+            "revlo:feedback-list",
+            "revlo:feedback-remove",
+            "revlo:feedback-export",
         ):
             self.assertIn(f'"{message_type}"', background_js)
             self.assertIn(f'"{message_type}"', popup_feedback_js)
@@ -170,13 +170,13 @@ class ExtensionPackageTests(unittest.TestCase):
         self.assertIn('<option value="hosted">Hosted (recommended)</option>', popup_html)
         self.assertIn("never stored by the", popup_html)
 
-        self.assertIn("X-Codera-Client-Id", background_js)
-        self.assertIn("coderaClientId", background_js)
+        self.assertIn("X-Revlo-Client-Id", background_js)
+        self.assertIn("revloClientId", background_js)
         self.assertIn("crypto.randomUUID", background_js)
         self.assertIn("DEFAULT_HOSTED_API_BASE", shared_js)
         self.assertIn("resolveApiConfig", background_js)
 
-        self.assertIn("CodEraShared", popup_js)
+        self.assertIn("RevloShared", popup_js)
         self.assertIn("resolveStoredApiConfig", popup_js)
         self.assertIn("apiBaseMode", popup_js)
         self.assertIn("ollamaTab", popup_js)
@@ -186,13 +186,13 @@ class ExtensionPackageTests(unittest.TestCase):
 
         self.assertIn("apiKeys", content_js)
         self.assertIn("keys sent per request", content_js)
-        self.assertIn("Provider keys never stored by CodEra", content_js)
+        self.assertIn("Provider keys never stored by Revlo PR", content_js)
         self.assertNotIn("Local backend · 127.0.0.1:8000", content_js)
         self.assertNotIn("Is it still running?", content_js)
 
     def test_build_zip_has_manifest_at_root(self):
         with tempfile.TemporaryDirectory() as temp_dir:
-            output = Path(temp_dir) / "codera.zip"
+            output = Path(temp_dir) / "revlo.zip"
             built = package_extension.build_zip(output)
             self.assertEqual(built, output)
             with zipfile.ZipFile(built) as archive:
@@ -211,17 +211,17 @@ class ExtensionPackageTests(unittest.TestCase):
     def test_site_landing_page_and_download_are_current(self):
         version = package_extension.load_manifest()["version"]
         index_html = (REPO_ROOT / "docs" / "index.html").read_text(encoding="utf-8")
-        self.assertIn(f"downloads/codera-extension-v{version}.zip", index_html)
+        self.assertIn(f"downloads/revlo-extension-v{version}.zip", index_html)
         self.assertIn('href="site.css"', index_html)
         self.assertIn('src="site.js"', index_html)
-        for asset in ("site.css", "site.js", "privacy.html", f"downloads/codera-extension-v{version}.zip"):
+        for asset in ("site.css", "site.js", "privacy.html", f"downloads/revlo-extension-v{version}.zip"):
             self.assertTrue((REPO_ROOT / "docs" / asset).is_file(), f"Missing docs/{asset}")
 
         privacy_html = (REPO_ROOT / "docs" / "privacy.html").read_text(encoding="utf-8")
         self.assertIn('href="index.html"', privacy_html)
-        self.assertIn(f'href="downloads/codera-extension-v{version}.zip"', privacy_html)
+        self.assertIn(f'href="downloads/revlo-extension-v{version}.zip"', privacy_html)
 
-        site_zip = REPO_ROOT / "docs" / "downloads" / f"codera-extension-v{version}.zip"
+        site_zip = REPO_ROOT / "docs" / "downloads" / f"revlo-extension-v{version}.zip"
         with zipfile.ZipFile(site_zip) as archive:
             self.assertIn("manifest.json", archive.namelist())
             self.assertEqual(archive.read("manifest.json"), (EXTENSION_DIR / "manifest.json").read_bytes())
@@ -229,7 +229,7 @@ class ExtensionPackageTests(unittest.TestCase):
         # The site must describe the hosted BYOK flow rather than claim there are no servers.
         self.assertIn("Hosted", index_html)
         for stale in (
-            "There are no CodEra servers",
+            "There are no Revlo PR servers",
             "Why do I need to run a local backend?",
             "Start the local backend",
             "Local-first",
@@ -249,11 +249,11 @@ class ExtensionPackageTests(unittest.TestCase):
             built = package_extension.build_zip(temp / "built.zip")
             site_dir = temp / "downloads"
             site_dir.mkdir()
-            stale = site_dir / "codera-extension-v0.0.1.zip"
+            stale = site_dir / "revlo-extension-v0.0.1.zip"
             stale.write_bytes(b"old")
             published = package_extension.publish_site_download(built, site_dir)
             version = package_extension.load_manifest()["version"]
-            self.assertEqual(published.name, f"codera-extension-v{version}.zip")
+            self.assertEqual(published.name, f"revlo-extension-v{version}.zip")
             self.assertTrue(published.is_file())
             self.assertFalse(stale.exists())
 

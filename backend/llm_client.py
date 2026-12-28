@@ -13,7 +13,7 @@ from llm_parsing import (
     redact_secret,
 )
 
-logger = logging.getLogger("codera.llm")
+logger = logging.getLogger("revlo.llm")
 
 DEFAULT_MODELS = {
     # Google now rejects legacy 2.5 Flash-Lite for new API keys. Keep a current
@@ -24,7 +24,7 @@ DEFAULT_MODELS = {
 }
 SUPPORTED_PROVIDERS = tuple(DEFAULT_MODELS)
 
-DEFAULT_HEADERS = {"User-Agent": "CodEra-PR-Reviewer/1.0"}
+DEFAULT_HEADERS = {"User-Agent": "Revlo PR-PR-Reviewer/1.0"}
 
 # Compatibility aliases for callers and tests that reach into llm_client.
 _redact_secret = redact_secret

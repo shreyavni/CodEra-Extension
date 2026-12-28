@@ -1,5 +1,5 @@
 # Minimal runtime dependencies for free-tier hosted deployments (e.g. Render free).
-# Run with CODERA_HOSTED_MODE=true and CODERA_LIGHTWEIGHT_MODE=true so the backend
+# Run with REVLO_HOSTED_MODE=true and REVLO_LIGHTWEIGHT_MODE=true so the backend
 # uses lexical repo retrieval and never imports ChromaDB / ONNX / Jina embeddings.
 # Local development and full self-hosting use backend/requirements.txt instead.
 fastapi

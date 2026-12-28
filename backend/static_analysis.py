@@ -4,7 +4,7 @@ import re
 import subprocess
 import sys
 
-logger = logging.getLogger("codera.static_analysis")
+logger = logging.getLogger("revlo.static_analysis")
 
 SECRET_PATTERNS = [
     ("AWS access key", re.compile(r"AKIA[0-9A-Z]{16}")),

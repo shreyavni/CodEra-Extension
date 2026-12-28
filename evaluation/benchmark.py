@@ -64,8 +64,8 @@ PR Diff:
     return _call_gemini_structured(client, prompt)
 
 
-def run_full_codera(sample: dict, api_key: str) -> list[dict]:
-    """Mode 3: Full CodEra (Repo-RAG + Hunter + Context Verifier + Patch Generator + Sandbox)."""
+def run_full_revlo(sample: dict, api_key: str) -> list[dict]:
+    """Mode 3: Full Revlo PR (Repo-RAG + Hunter + Context Verifier + Patch Generator + Sandbox)."""
     changed_files = [{"filename": sample["filename"], "status": "modified", "patch": sample["diff"]}]
     return run_full_review_pipeline(
         changed_files=changed_files,
@@ -161,7 +161,7 @@ def plot_results(results: list[dict], out_path: Path):
     plt.xticks(x, modes)
     plt.ylim(0, 110)
     plt.ylabel("Score (%)")
-    plt.title("CodEra Benchmark: Baseline vs RAG vs Multi-Agent + Critic")
+    plt.title("Revlo PR Benchmark: Baseline vs RAG vs Multi-Agent + Critic")
     plt.legend()
     plt.grid(axis="y", linestyle="--", alpha=0.35)
     plt.tight_layout()
@@ -182,7 +182,7 @@ def print_markdown_table(results: list[dict]):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Benchmark CodEra PR review modes.")
+    parser = argparse.ArgumentParser(description="Benchmark Revlo PR PR review modes.")
     parser.add_argument("--limit", type=int, default=0, help="Run only first N samples (0 = all).")
     parser.add_argument("--delay", type=float, default=4.0, help="Seconds to sleep between samples.")
     args = parser.parse_args()
@@ -198,7 +198,7 @@ if __name__ == "__main__":
     runners = [
         ("Single Prompt", lambda s: run_single_prompt_baseline(s, api_key)),
         ("RAG Only", lambda s: run_rag_only(s, api_key)),
-        ("Full CodEra (Multi-Agent + Critic)", lambda s: run_full_codera(s, api_key)),
+        ("Full Revlo PR (Multi-Agent + Critic)", lambda s: run_full_revlo(s, api_key)),
     ]
 
     all_results = []

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
-  "name": "CodEra — AI PR Review Agent",
-  "short_name": "CodEra",
+  "name": "Revlo PR — AI PR Review Agent",
+  "short_name": "Revlo PR",
   "version": "1.2.0",
   "description": "AI code review for GitHub PRs with repo-aware context, verified fixes, and accept/reject feedback.",
   "minimum_chrome_version": "116",
@@ -13,7 +13,7 @@
     "128": "icons/icon128.png"
   },
   "action": {
-    "default_title": "CodEra — PR Review Settings",
+    "default_title": "Revlo PR — PR Review Settings",
     "default_popup": "popup.html",
     "default_icon": {
       "16": "icons/icon16.png",

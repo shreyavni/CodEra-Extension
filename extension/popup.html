@@ -4,7 +4,7 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>CodEra — PR Review Settings</title>
+    <title>Revlo PR — PR Review Settings</title>
     <link rel="stylesheet" href="popup.css" />
 </head>
 
@@ -14,7 +14,7 @@
             <div class="brand">
                 <img src="icons/icon48.png" width="36" height="36" alt="" class="brand-logo" />
                 <div>
-                    <h1>CodEra</h1>
+                    <h1>Revlo <span class="brand-pr">PR</span></h1>
                     <p>AI PR Review Agent</p>
                 </div>
             </div>
@@ -25,7 +25,7 @@
             <div class="status-main">
                 <span class="status-dot" id="backendDot" aria-hidden="true"></span>
                 <div class="status-text">
-                    <strong id="backendTitle">Checking CodEra API…</strong>
+                    <strong id="backendTitle">Checking Revlo PR API…</strong>
                     <span id="backendSub">Hosted HTTPS API</span>
                 </div>
             </div>
@@ -40,7 +40,7 @@
         </section>
         <div class="backend-hint" id="backendHint" hidden></div>
 
-        <nav class="popup-tabs" role="tablist" aria-label="CodEra panels">
+        <nav class="popup-tabs" role="tablist" aria-label="Revlo PR panels">
             <button type="button" class="popup-tab" id="tabSettings" role="tab" aria-selected="true"
                 aria-controls="panelSettings">Settings</button>
             <button type="button" class="popup-tab" id="tabFeedback" role="tab" aria-selected="false"
@@ -62,15 +62,15 @@
                             <option value="local">Local (127.0.0.1:8000)</option>
                             <option value="custom">Custom URL</option>
                         </select>
-                        <p class="field-hint" id="apiBaseHint">Reviews go to the hosted CodEra API over HTTPS. Your
+                        <p class="field-hint" id="apiBaseHint">Reviews go to the hosted Revlo PR API over HTTPS. Your
                             provider key is sent only for your review request and is never stored by the backend.</p>
                     </div>
 
                     <div class="field" id="customApiBaseField" hidden>
                         <label for="apiBaseCustom">Custom backend URL</label>
-                        <input id="apiBaseCustom" type="text" placeholder="https://your-codera-backend.example.com"
+                        <input id="apiBaseCustom" type="text" placeholder="https://your-revlo-backend.example.com"
                             autocomplete="off" spellcheck="false" />
-                        <p class="field-hint">HTTPS URL of a self-hosted CodEra backend. Local HTTP endpoints are
+                        <p class="field-hint">HTTPS URL of a self-hosted Revlo PR backend. Local HTTP endpoints are
                             allowed.</p>
                     </div>
                 </section>
@@ -103,7 +103,7 @@
                                 aria-label="Show API key">Show</button>
                         </div>
                         <p class="field-hint">Stored in Chrome local storage and sent per request — never saved by the
-                            CodEra backend.</p>
+                            Revlo PR backend.</p>
                     </div>
 
                     <div class="field">
@@ -118,7 +118,7 @@
                     <div class="section-head">
                         <h2>GitHub</h2>
                         <a class="link"
-                            href="https://github.com/settings/tokens/new?scopes=repo&description=CodEra%20PR%20Reviewer"
+                            href="https://github.com/settings/tokens/new?scopes=repo&description=Revlo PR%20PR%20Reviewer"
                             target="_blank" rel="noopener noreferrer">Create token ↗</a>
                     </div>
 
@@ -167,7 +167,7 @@
                     </button>
                 </div>
                 <p class="feedback-intro">
-                    Your decisions are stored per installation on the CodEra backend and power your exportable DPO
+                    Your decisions are stored per installation on the Revlo PR backend and power your exportable DPO
                     dataset. <strong>Accept</strong> prefers the suggested fix; <strong>Reject</strong> (false positive or bad fix) prefers the original code.
                 </p>
 
@@ -204,7 +204,7 @@
         </div>
 
         <footer class="app-footer">
-            <span>Open any GitHub PR, then click the <strong>CodEra</strong> button at the bottom-right.</span>
+            <span>Open any GitHub PR, then click the <strong>Revlo PR</strong> button at the bottom-right.</span>
             <div class="footer-links">
                 <a id="apiDocsLink" href="https://shreyavni-codera-backend.onrender.com/docs" target="_blank"
                     rel="noopener noreferrer">API docs</a>

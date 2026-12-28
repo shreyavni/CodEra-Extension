@@ -119,7 +119,7 @@ select {
 .brand-logo {
     display: block;
     border-radius: 9px;
-    box-shadow: 0 4px 12px rgba(79, 70, 229, 0.3);
+    box-shadow: 0 4px 12px rgba(13, 16, 23, 0.35);
 }
 
 .brand h1 {
@@ -129,6 +129,21 @@ select {
     font-weight: 700;
     letter-spacing: -0.01em;
     line-height: 1.2;
+}
+
+.brand-pr {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1px 6px 1px;
+    color: #101012;
+    font-size: 0.78em;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    background: #ffd21f;
+    border: 1px solid #101012;
+    border-radius: 999px;
+    vertical-align: 1px;
 }
 
 .brand p {

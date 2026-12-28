@@ -33,7 +33,7 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 204)
 
     def test_health(self):
-        with patch.dict(os.environ, {"CODERA_HOSTED_MODE": "false"}):
+        with patch.dict(os.environ, {"REVLO_HOSTED_MODE": "false"}):
             response = self.client.get("/health")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["status"], "ok")
@@ -43,7 +43,7 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(response.json()["version"], main.app.version)
 
     def test_health_in_hosted_mode_hides_ollama_and_reports_static_verification(self):
-        with patch.dict(os.environ, {"CODERA_HOSTED_MODE": "true"}):
+        with patch.dict(os.environ, {"REVLO_HOSTED_MODE": "true"}):
             response = self.client.get("/health")
         self.assertEqual(response.status_code, 200)
         body = response.json()
@@ -56,7 +56,7 @@ class ApiTests(unittest.TestCase):
     def test_health_reports_lexical_rag_in_lightweight_mode(self):
         with patch.dict(
             os.environ,
-            {"CODERA_HOSTED_MODE": "true", "CODERA_LIGHTWEIGHT_MODE": "true"},
+            {"REVLO_HOSTED_MODE": "true", "REVLO_LIGHTWEIGHT_MODE": "true"},
         ):
             response = self.client.get("/health")
         self.assertEqual(response.status_code, 200)
@@ -280,24 +280,24 @@ class ApiTests(unittest.TestCase):
                 self.assertEqual(self.client.get("/feedback/stats").json()["total"], 0)
 
     def test_hosted_mode_requires_valid_client_id_header(self):
-        env = {"CODERA_HOSTED_MODE": "true"}
+        env = {"REVLO_HOSTED_MODE": "true"}
         with patch.dict(os.environ, env):
             missing = self.client.get("/feedback/stats")
-            invalid = self.client.get("/feedback/stats", headers={"X-Codera-Client-Id": "x"})
+            invalid = self.client.get("/feedback/stats", headers={"X-Revlo-Client-Id": "x"})
             invalid_chars = self.client.get(
                 "/feedback/stats",
-                headers={"X-Codera-Client-Id": "client id with spaces"},
+                headers={"X-Revlo-Client-Id": "client id with spaces"},
             )
         self.assertEqual(missing.status_code, 400)
-        self.assertIn("X-Codera-Client-Id", missing.json()["detail"])
+        self.assertIn("X-Revlo-Client-Id", missing.json()["detail"])
         self.assertEqual(invalid.status_code, 400)
         self.assertEqual(invalid_chars.status_code, 400)
 
     def test_hosted_mode_rejects_ollama(self):
-        with patch.dict(os.environ, {"CODERA_HOSTED_MODE": "true"}):
+        with patch.dict(os.environ, {"REVLO_HOSTED_MODE": "true"}):
             response = self.client.post(
                 "/review",
-                headers={"X-Codera-Client-Id": "client-hosted-1"},
+                headers={"X-Revlo-Client-Id": "client-hosted-1"},
                 json={
                     "pr_url": "https://github.com/owner/repo/pull/1",
                     "provider": "ollama",
@@ -311,7 +311,7 @@ class ApiTests(unittest.TestCase):
             patch.dict(
                 os.environ,
                 {
-                    "CODERA_HOSTED_MODE": "true",
+                    "REVLO_HOSTED_MODE": "true",
                     "GEMINI_API_KEY": "server-secret-should-not-be-used",
                 },
             ),
@@ -319,7 +319,7 @@ class ApiTests(unittest.TestCase):
         ):
             missing_key = self.client.post(
                 "/review",
-                headers={"X-Codera-Client-Id": "client-hosted-2"},
+                headers={"X-Revlo-Client-Id": "client-hosted-2"},
                 json={
                     "pr_url": "https://github.com/owner/repo/pull/1",
                     "provider": "gemini",
@@ -334,7 +334,7 @@ class ApiTests(unittest.TestCase):
             patch.dict(
                 os.environ,
                 {
-                    "CODERA_HOSTED_MODE": "true",
+                    "REVLO_HOSTED_MODE": "true",
                     "GEMINI_API_KEY": "server-secret-should-not-be-used",
                 },
             ),
@@ -343,7 +343,7 @@ class ApiTests(unittest.TestCase):
         ):
             response = self.client.post(
                 "/review",
-                headers={"X-Codera-Client-Id": "client-hosted-3"},
+                headers={"X-Revlo-Client-Id": "client-hosted-3"},
                 json={
                     "pr_url": "https://github.com/owner/repo/pull/1",
                     "provider": "gemini",
@@ -365,7 +365,7 @@ class ApiTests(unittest.TestCase):
             for pr_url in bad_urls:
                 response = self.client.post(
                     "/review",
-                    headers={"X-Codera-Client-Id": "client-url-check"},
+                    headers={"X-Revlo-Client-Id": "client-url-check"},
                     json={"pr_url": pr_url, "provider": "gemini", "api_key": "key"},
                 )
                 self.assertEqual(response.status_code, 400, pr_url)
@@ -374,7 +374,7 @@ class ApiTests(unittest.TestCase):
     def test_request_size_limit_returns_413(self):
         with patch.dict(
             os.environ,
-            {"CODERA_MAX_REQUEST_BYTES": "1024", "FEEDBACK_LOG_PATH": ""},
+            {"REVLO_MAX_REQUEST_BYTES": "1024", "FEEDBACK_LOG_PATH": ""},
         ):
             response = self.client.post(
                 "/feedback",
@@ -403,16 +403,16 @@ class ApiTests(unittest.TestCase):
                 os.environ,
                 {
                     "FEEDBACK_LOG_PATH": str(path),
-                    "CODERA_RATE_LIMIT_FEEDBACK": "1",
-                    "CODERA_RATE_LIMIT_WINDOW_SECONDS": "60",
+                    "REVLO_RATE_LIMIT_FEEDBACK": "1",
+                    "REVLO_RATE_LIMIT_WINDOW_SECONDS": "60",
                 },
             ):
-                headers = {"X-Codera-Client-Id": "client-rate-limit"}
+                headers = {"X-Revlo-Client-Id": "client-rate-limit"}
                 first = self.client.post("/feedback", headers=headers, json=payload)
                 second = self.client.post("/feedback", headers=headers, json=payload)
                 other_client = self.client.post(
                     "/feedback",
-                    headers={"X-Codera-Client-Id": "client-rate-other"},
+                    headers={"X-Revlo-Client-Id": "client-rate-other"},
                     json={**payload, "line": 2, "comment": "Other finding"},
                 )
         self.assertEqual(first.status_code, 200)
@@ -433,16 +433,16 @@ class ApiTests(unittest.TestCase):
             with patch.dict(
                 os.environ,
                 {
-                    "CODERA_HOSTED_MODE": "true",
+                    "REVLO_HOSTED_MODE": "true",
                     "FEEDBACK_LOG_PATH": str(path),
-                    "CODERA_RATE_LIMIT_FEEDBACK": "1",
-                    "CODERA_RATE_LIMIT_WINDOW_SECONDS": "60",
+                    "REVLO_RATE_LIMIT_FEEDBACK": "1",
+                    "REVLO_RATE_LIMIT_WINDOW_SECONDS": "60",
                 },
             ):
                 first = self.client.post(
                     "/feedback",
                     headers={
-                        "X-Codera-Client-Id": "client-ip-one",
+                        "X-Revlo-Client-Id": "client-ip-one",
                         "X-Forwarded-For": "203.0.113.9",
                     },
                     json=payload,
@@ -450,7 +450,7 @@ class ApiTests(unittest.TestCase):
                 second = self.client.post(
                     "/feedback",
                     headers={
-                        "X-Codera-Client-Id": "client-ip-two",
+                        "X-Revlo-Client-Id": "client-ip-two",
                         "X-Forwarded-For": "203.0.113.9",
                     },
                     json={**payload, "line": 2, "comment": "Second finding"},
@@ -458,7 +458,7 @@ class ApiTests(unittest.TestCase):
                 other_ip = self.client.post(
                     "/feedback",
                     headers={
-                        "X-Codera-Client-Id": "client-ip-three",
+                        "X-Revlo-Client-Id": "client-ip-three",
                         "X-Forwarded-For": "203.0.113.10",
                     },
                     json={**payload, "line": 3, "comment": "Third finding"},
@@ -469,7 +469,7 @@ class ApiTests(unittest.TestCase):
 
     def test_concurrent_review_limit_returns_429(self):
         with (
-            patch.dict(os.environ, {"CODERA_MAX_CONCURRENT_REVIEWS": "1"}),
+            patch.dict(os.environ, {"REVLO_MAX_CONCURRENT_REVIEWS": "1"}),
             main._review_slot(),
             self.assertRaises(main.HTTPException) as caught,
             main._review_slot(),
@@ -493,10 +493,10 @@ class ApiTests(unittest.TestCase):
             path = Path(temp_dir) / "preferences.jsonl"
             with patch.dict(
                 os.environ,
-                {"FEEDBACK_LOG_PATH": str(path), "CODERA_HOSTED_MODE": "true"},
+                {"FEEDBACK_LOG_PATH": str(path), "REVLO_HOSTED_MODE": "true"},
             ):
-                alpha = {"X-Codera-Client-Id": "client-alpha-http"}
-                beta = {"X-Codera-Client-Id": "client-beta-http"}
+                alpha = {"X-Revlo-Client-Id": "client-alpha-http"}
+                beta = {"X-Revlo-Client-Id": "client-beta-http"}
                 self.assertEqual(
                     self.client.post("/feedback", headers=alpha, json=payload).status_code,
                     200,
@@ -541,7 +541,7 @@ class ApiTests(unittest.TestCase):
             self.assertEqual(beta_stats["rejected"], 1)
             self.assertEqual(alpha_overview["total_items"], 1)
             self.assertEqual(alpha_overview["items"][0]["comment"], "Alpha finding")
-            self.assertEqual(alpha_export["filename"], "codera-dpo-dataset.jsonl")
+            self.assertEqual(alpha_export["filename"], "revlo-dpo-dataset.jsonl")
             self.assertEqual(alpha_export["exported"], 1)
             self.assertEqual(beta_export["exported"], 1)
             alpha_row = json.loads(alpha_export["content"])

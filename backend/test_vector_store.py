@@ -17,7 +17,7 @@ class FakeEmbeddingFunction(EmbeddingFunction[Documents]):
 
     @staticmethod
     def name() -> str:
-        return "codera_fake_test_embedding"
+        return "revlo_fake_test_embedding"
 
     def get_config(self) -> dict:
         return {}

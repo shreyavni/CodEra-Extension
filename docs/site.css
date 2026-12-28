@@ -148,23 +148,58 @@ input {
     gap: 10px;
     justify-self: start;
     color: var(--ink);
-    font: 900 20px/1 var(--display);
-    letter-spacing: -0.03em;
+    font: 700 21px/1 var(--display);
+    letter-spacing: -0.045em;
     text-decoration: none;
-    text-transform: uppercase;
+    text-transform: none;
 }
 
-.brand img {
-    width: 34px;
-    height: 34px;
-    border: 2px solid var(--ink);
-    border-radius: 10px;
+.brand-mark {
+    display: grid;
+    place-items: center;
+    flex: 0 0 auto;
+    width: 38px;
+    height: 38px;
+    padding: 6px;
+    background: var(--yellow);
+    border: 1.5px solid var(--ink);
+    border-radius: 11px;
     box-shadow: 2px 2px 0 var(--ink);
+    transition: transform 0.35s var(--ease), box-shadow 0.35s var(--ease);
 }
 
-.brand-dot {
-    color: var(--yellow-deep);
-    -webkit-text-stroke: 1px var(--ink);
+.brand-mark img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+.brand:hover .brand-mark {
+    box-shadow: 3px 3px 0 var(--ink);
+    transform: rotate(-6deg) scale(1.04);
+}
+
+.brand-text {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+}
+
+.brand-pr {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 4px 7px 3px;
+    color: var(--ink);
+    font: 800 0.56em/1 var(--display);
+    letter-spacing: 0.03em;
+    background: var(--yellow);
+    border: 1.5px solid var(--ink);
+    border-radius: 999px;
+    box-shadow: 1.5px 1.5px 0 var(--ink);
+    transform: translateY(-1px);
 }
 
 .nav {
@@ -341,13 +376,20 @@ input {
 .stage-badge {
     display: grid;
     place-items: center;
-    width: 24px;
-    height: 24px;
-    color: var(--yellow);
-    font: 900 13px/1 var(--display);
-    background: var(--ink);
-    border-radius: 6px;
+    width: 25px;
+    height: 25px;
+    padding: 4px;
+    background: var(--yellow);
+    border: 1px solid var(--ink);
+    border-radius: 7px;
     transform: rotate(-4deg);
+}
+
+.stage-badge img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
 }
 
 .stage-meta-right {
@@ -1850,13 +1892,14 @@ input {
     color: var(--cream);
 }
 
-.site-footer .brand img {
+.site-footer .brand-mark {
     border-color: var(--cream);
     box-shadow: 2px 2px 0 var(--yellow);
 }
 
-.site-footer .brand-dot {
-    -webkit-text-stroke: 1px var(--cream);
+.site-footer .brand-pr {
+    border-color: var(--cream);
+    box-shadow: 1.5px 1.5px 0 var(--yellow);
 }
 
 .footer-grid {
@@ -2059,23 +2102,17 @@ html {
     text-transform: none;
 }
 
-.brand img {
-    width: 36px;
-    height: 36px;
+.brand-mark {
+    width: 40px;
+    height: 40px;
     border: 1.5px solid var(--ink);
-    border-radius: 11px;
+    border-radius: 12px;
     box-shadow: 2px 2px 0 var(--ink);
-    transition: transform 0.35s var(--ease), box-shadow 0.35s var(--ease);
 }
 
-.brand:hover img {
+.brand:hover .brand-mark {
     box-shadow: 3px 3px 0 var(--ink);
     transform: rotate(-6deg) scale(1.04);
-}
-
-.brand-dot {
-    color: var(--yellow-deep);
-    -webkit-text-stroke: 0;
 }
 
 .brand-badge {
@@ -2351,9 +2388,9 @@ html {
 }
 
 .stage-badge {
-    width: 25px;
-    height: 25px;
-    color: var(--ink);
+    width: 26px;
+    height: 26px;
+    padding: 4px;
     background: var(--yellow);
     border: 1.5px solid var(--ink);
     box-shadow: 1.5px 1.5px 0 var(--ink);
@@ -3777,9 +3814,10 @@ html {
         font-size: 19px;
     }
 
-    .brand img {
-        width: 32px;
-        height: 32px;
+    .brand-mark {
+        width: 34px;
+        height: 34px;
+        padding: 5px;
     }
 
     .nav {

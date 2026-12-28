@@ -174,7 +174,7 @@ def build_zip(
 
     manifest = load_manifest(extension_dir)
     if output_path is None:
-        output_path = DIST_DIR / f"codera-extension-v{manifest['version']}.zip"
+        output_path = DIST_DIR / f"revlo-extension-v{manifest['version']}.zip"
     else:
         output_path = Path(output_path)
     output_path.parent.mkdir(parents=True, exist_ok=True)
@@ -203,8 +203,8 @@ def publish_site_download(
     version = load_manifest(extension_dir)["version"]
     site_download_dir = Path(site_download_dir)
     site_download_dir.mkdir(parents=True, exist_ok=True)
-    target = site_download_dir / f"codera-extension-v{version}.zip"
-    for stale in site_download_dir.glob("codera-extension-v*.zip"):
+    target = site_download_dir / f"revlo-extension-v{version}.zip"
+    for stale in site_download_dir.glob("revlo-extension-v*.zip"):
         if stale.name != target.name:
             stale.unlink()
     shutil.copy2(zip_path, target)

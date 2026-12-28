@@ -16,7 +16,7 @@ from llm_client import SUPPORTED_PROVIDERS  # noqa: E402
 
 
 def _print_markdown(pr_url: str, comments: list[dict], summary: dict, post_result: dict) -> None:
-    print(f"## CodEra review — {pr_url}\n")
+    print(f"## Revlo PR review — {pr_url}\n")
     print(
         f"**{summary['total']} verified issue(s)** · "
         f"critical: {summary['by_severity']['critical']} · "
@@ -45,10 +45,10 @@ def _print_markdown(pr_url: str, comments: list[dict], summary: dict, post_resul
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Run CodEra multi-agent PR review from the command line (free/local providers supported)."
+        description="Run Revlo PR multi-agent PR review from the command line (free/local providers supported)."
     )
     parser.add_argument("pr_url", help="GitHub PR URL, e.g. https://github.com/org/repo/pull/1")
-    parser.add_argument("--provider", choices=SUPPORTED_PROVIDERS, default=os.getenv("CODERA_PROVIDER", "gemini"))
+    parser.add_argument("--provider", choices=SUPPORTED_PROVIDERS, default=os.getenv("REVLO_PROVIDER", "gemini"))
     parser.add_argument("--api-key", default=None, help="LLM API key (or use GEMINI_API_KEY / GROQ_API_KEY env)")
     parser.add_argument("--model", default=None, help="Override the provider's default model")
     parser.add_argument("--github-token", default=os.getenv("GITHUB_TOKEN"))

@@ -48,13 +48,13 @@ logging.basicConfig(
     level=logging.DEBUG if DEBUG else logging.INFO,
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
 )
-logger = logging.getLogger("codera.api")
+logger = logging.getLogger("revlo.api")
 
-app = FastAPI(title="CodEra — BYOK Multi-Agent PR Reviewer", version="1.2.0")
+app = FastAPI(title="Revlo PR — BYOK Multi-Agent PR Reviewer", version="1.2.0")
 
 _allowed_origins = [
     origin.strip()
-    for origin in os.getenv("CODERA_ALLOWED_ORIGINS", "*").split(",")
+    for origin in os.getenv("REVLO_ALLOWED_ORIGINS", "*").split(",")
     if origin.strip()
 ]
 app.add_middleware(
@@ -116,18 +116,18 @@ async def enforce_request_size(request: Request, call_next):
 
 
 def _client_id(request: Request) -> str:
-    raw = (request.headers.get("x-codera-client-id") or "").strip()
+    raw = (request.headers.get("x-revlo-client-id") or "").strip()
     if raw:
         if not _CLIENT_ID_RE.fullmatch(raw):
             raise HTTPException(
                 status_code=400,
-                detail="X-Codera-Client-Id must be 8-128 characters using letters, digits, '.', '_' or '-'.",
+                detail="X-Revlo-Client-Id must be 8-128 characters using letters, digits, '.', '_' or '-'.",
             )
         return raw
     if hosted_mode():
         raise HTTPException(
             status_code=400,
-            detail="X-Codera-Client-Id header is required in hosted mode.",
+            detail="X-Revlo-Client-Id header is required in hosted mode.",
         )
     return "local"
 
@@ -200,7 +200,7 @@ def _resolve_api_key(req: ReviewRequest) -> str | None:
         raise HTTPException(
             status_code=400,
             detail=(
-                "Ollama is only available when running CodEra locally. "
+                "Ollama is only available when running Revlo PR locally. "
                 "Choose Gemini or Groq in hosted mode."
             ),
         )
@@ -215,7 +215,7 @@ def _resolve_api_key(req: ReviewRequest) -> str | None:
         if hosted_mode():
             detail = (
                 f"An API key is required for provider '{req.provider}'. "
-                "Add your own provider key in the CodEra extension popup (BYOK)."
+                "Add your own provider key in the Revlo PR extension popup (BYOK)."
             )
         else:
             env_name = "GEMINI_API_KEY" if req.provider == "gemini" else "GROQ_API_KEY"

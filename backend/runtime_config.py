@@ -3,7 +3,7 @@ import os
 
 def hosted_mode() -> bool:
     """Returns True when the backend is running as the shared hosted BYOK service."""
-    return os.getenv("CODERA_HOSTED_MODE", "false").strip().lower() in {
+    return os.getenv("REVLO_HOSTED_MODE", "false").strip().lower() in {
         "1",
         "true",
         "yes",
@@ -18,7 +18,7 @@ def lightweight_mode() -> bool:
     the embedding model and ChromaDB comfortably, so hosted free-tier deployments
     use the lexical repository-context fallback instead.
     """
-    return os.getenv("CODERA_LIGHTWEIGHT_MODE", "false").strip().lower() in {
+    return os.getenv("REVLO_LIGHTWEIGHT_MODE", "false").strip().lower() in {
         "1",
         "true",
         "yes",

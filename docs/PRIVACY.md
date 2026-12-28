@@ -1,9 +1,9 @@
-# CodEra Privacy Policy
+# Revlo PR Privacy Policy
 
 **Effective date:** December 28, 2026  
-**Applies to:** the CodEra Chrome extension (version 1.2.0), the hosted CodEra BYOK API, and the open-source CodEra backend when you self-host it.
+**Applies to:** the Revlo PR Chrome extension (version 1.2.0), the hosted Revlo PR BYOK API, and the open-source Revlo PR backend when you self-host it.
 
-CodEra is a free, bring-your-own-key (BYOK) pull request reviewer. There are no CodEra accounts and no analytics. The extension stores your settings in Chrome, sends reviews over HTTPS to the configured CodEra backend (hosted by default, or a local/custom backend you choose), and that backend talks to GitHub and to the AI provider you select.
+Revlo PR is a free, bring-your-own-key (BYOK) pull request reviewer. There are no Revlo PR accounts and no analytics. The extension stores your settings in Chrome, sends reviews over HTTPS to the configured Revlo PR backend (hosted by default, or a local/custom backend you choose), and that backend talks to GitHub and to the AI provider you select.
 
 ## 1. Data stored in your browser
 
@@ -11,8 +11,8 @@ The extension uses Chrome's `chrome.storage.local` API to save the following on 
 
 | Data | Why it is stored |
 | --- | --- |
-| Connection setting (Hosted, Local, or Custom URL) | To remember which CodEra backend the extension calls |
-| Random installation ID (`X-Codera-Client-Id`) | To keep your feedback separate from other installations on the backend |
+| Connection setting (Hosted, Local, or Custom URL) | To remember which Revlo PR backend the extension calls |
+| Random installation ID (`X-Revlo-Client-Id`) | To keep your feedback separate from other installations on the backend |
 | AI provider (`gemini`, `groq`, or `ollama`) and optional model override | To send reviews to the provider and model you selected |
 | AI provider API key (not used or stored for Ollama) | To authenticate your own requests to Gemini or Groq |
 | GitHub personal access token (optional) | To read private repositories and, if you enable it, post review comments to GitHub |
@@ -20,9 +20,9 @@ The extension uses Chrome's `chrome.storage.local` API to save the following on 
 | Cached review results for up to 8 recent pull requests | To show your last review for a PR without calling the AI provider again |
 | Your Accept/Reject decisions on review comments | To show prior decisions and let the backend build your DPO training dataset |
 
-This data stays in your Chrome profile until you clear it or uninstall the extension. Keys and tokens are sent only to the CodEra API endpoint you configured (the hosted HTTPS API by default, or a local/custom backend you choose) and, for reviews, to the AI provider and GitHub as described below. They are not sent to any other party.
+This data stays in your Chrome profile until you clear it or uninstall the extension. Keys and tokens are sent only to the Revlo PR API endpoint you configured (the hosted HTTPS API by default, or a local/custom backend you choose) and, for reviews, to the AI provider and GitHub as described below. They are not sent to any other party.
 
-## 2. Data sent to the CodEra backend
+## 2. Data sent to the Revlo PR backend
 
 When you start a review, the extension sends the pull request URL, your saved settings (provider, API key, model, optional GitHub token, posting and style flags), and your anonymous installation ID over HTTPS to the configured backend. The default hosted API is `https://shreyavni-codera-backend.onrender.com`.
 
@@ -41,19 +41,19 @@ The backend then:
 
 ## 3. Third-party services
 
-CodEra does not control these services. When you use them, their own privacy policies apply:
+Revlo PR does not control these services. When you use them, their own privacy policies apply:
 
 - **GitHub** — reading pull requests/repositories and posting reviews: <https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement>
 - **Google Gemini API** (if selected): <https://ai.google.dev/gemini-api/terms> and <https://policies.google.com/privacy>
 - **Groq API** (if selected): <https://groq.com/privacy-policy/>
-- **Render** — cloud hosting provider for the default hosted CodEra API: <https://render.com/privacy>
+- **Render** — cloud hosting provider for the default hosted Revlo PR API: <https://render.com/privacy>
 - **Ollama** (local/self-hosted only): runs on your machine: <https://ollama.com/>
 
 Your use of a provider's free tier is also subject to that provider's quotas, terms, and data-use practices (for example, free-tier inputs may be used to improve their models). Choose local Ollama if you need reviews to stay entirely offline.
 
-## 4. What CodEra does not do
+## 4. What Revlo PR does not do
 
-- No CodEra accounts, sign-in, advertising, analytics, telemetry, crash reporting, or tracking.
+- No Revlo PR accounts, sign-in, advertising, analytics, telemetry, crash reporting, or tracking.
 - We do not sell, rent, or share your data.
 - The hosted backend does not store provider API keys or GitHub tokens.
 - We do not use or transfer your data for purposes unrelated to the extension's single purpose, and we do not use it to determine creditworthiness or for lending purposes.
@@ -61,7 +61,7 @@ Your use of a provider's free tier is also subject to that provider's quotas, te
 
 ## 5. Data retention and deletion
 
-- **Browser data:** Open the CodEra popup, clear the fields you want to remove and save; or remove the extension from `chrome://extensions` (which deletes its local storage). Individual feedback decisions can be cleared from the popup's Feedback / DPO tab, which also removes the decision from the backend for your installation.
+- **Browser data:** Open the Revlo PR popup, clear the fields you want to remove and save; or remove the extension from `chrome://extensions` (which deletes its local storage). Individual feedback decisions can be cleared from the popup's Feedback / DPO tab, which also removes the decision from the backend for your installation.
 - **Hosted feedback:** stored on ephemeral backend storage and keyed only by your anonymous installation ID. Clear decisions in the Feedback / DPO tab to remove them; backend storage may also be reset on redeploy, restart, or free-tier spin-down (the default Render free service spins down after 15 minutes idle). DPO exports are downloaded directly to your browser.
 - **Self-hosted/local backend data:** Delete `backend/feedback/` and `backend/chroma/`, or your configured `FEEDBACK_LOG_PATH` / `CHROMA_PERSIST_DIR` locations.
 - **Third-party data:** Refer to GitHub, Google, or Groq for data you sent to those services.
@@ -75,11 +75,11 @@ Your use of a provider's free tier is also subject to that provider's quotas, te
 
 ## 7. Chrome Web Store Limited Use disclosure
 
-CodEra's use of information received from Chrome APIs and from GitHub adheres to the [Chrome Web Store User Data Policy](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq), including the Limited Use requirements. Data is used only to provide the extension's single purpose: reviewing GitHub pull requests and recording your review feedback.
+Revlo PR's use of information received from Chrome APIs and from GitHub adheres to the [Chrome Web Store User Data Policy](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq), including the Limited Use requirements. Data is used only to provide the extension's single purpose: reviewing GitHub pull requests and recording your review feedback.
 
 ## 8. Children's privacy
 
-CodEra is a developer tool and is not directed to children under 13. We do not knowingly collect personal information from children.
+Revlo PR is a developer tool and is not directed to children under 13. We do not knowingly collect personal information from children.
 
 ## 9. Changes to this policy
 

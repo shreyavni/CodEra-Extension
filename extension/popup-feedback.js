@@ -51,7 +51,7 @@
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
     anchor.href = url;
-    anchor.download = filename || "codera-dpo-dataset.jsonl";
+    anchor.download = filename || "revlo-dpo-dataset.jsonl";
     anchor.style.display = "none";
     document.body.appendChild(anchor);
     anchor.click();
@@ -207,7 +207,7 @@
         isPendingClear ? "Confirm clear" : "Clear"
       );
       clearBtn.type = "button";
-      clearBtn.title = "Remove this decision from the CodEra backend and DPO export";
+      clearBtn.title = "Remove this decision from the Revlo PR backend and DPO export";
       clearBtn.disabled = feedbackOperationInFlight;
       clearBtn.addEventListener("click", () => {
         if (feedbackOperationInFlight) return;
@@ -260,7 +260,7 @@
 
       try {
         const response = await sendRuntimeMessage(
-          { type: "codera:feedback-list" },
+          { type: "revlo:feedback-list" },
           REQUEST_TIMEOUT_MS
         );
         if (sequence !== feedbackRequestSeq) return;
@@ -298,7 +298,7 @@
 
       try {
         const response = await sendRuntimeMessage({
-          type: "codera:feedback",
+          type: "revlo:feedback",
           payload: {
             pr_url: item.pr_url || "",
             filename: item.filename || "",
@@ -346,7 +346,7 @@
 
       try {
         const response = await sendRuntimeMessage({
-          type: "codera:feedback-remove",
+          type: "revlo:feedback-remove",
           payload: {
             pr_url: item.pr_url || "",
             filename: item.filename || "",
@@ -385,7 +385,7 @@
 
       try {
         const response = await sendRuntimeMessage(
-          { type: "codera:feedback-export" },
+          { type: "revlo:feedback-export" },
           REQUEST_TIMEOUT_MS
         );
         if (!response || !response.ok) {
@@ -393,7 +393,7 @@
         }
         const data = response.data || {};
         const count = Number(data.exported) || 0;
-        const filename = data.filename || "codera-dpo-dataset.jsonl";
+        const filename = data.filename || "revlo-dpo-dataset.jsonl";
         const content = typeof data.content === "string" ? data.content : "";
         downloadTextFile(filename, content);
         showFeedbackStatus(
@@ -413,5 +413,5 @@
     return { loadFeedback, renderFeedback };
   }
 
-  global.CodEraPopupFeedback = Object.freeze({ createFeedbackController });
+  global.RevloPopupFeedback = Object.freeze({ createFeedbackController });
 })(globalThis);

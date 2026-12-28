@@ -6,7 +6,7 @@ addopts = "-q"
 [tool.ruff]
 line-length = 110
 target-version = "py312"
-extend-exclude = ["backend/venv312", "backend/chroma", ".codera-venv"]
+extend-exclude = ["backend/venv312", "backend/chroma", ".revlo-venv"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "SIM", "UP"]

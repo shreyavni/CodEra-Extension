@@ -1,8 +1,8 @@
-"""Deploy the CodEra hosted backend to a Hugging Face Docker Space.
+"""Deploy the Revlo PR hosted backend to a Hugging Face Docker Space.
 
 Usage:
     set HF_TOKEN=hf_xxx          # or put HF_TOKEN=hf_xxx in .env
-    python scripts/deploy_hf_space.py --repo-id shreyavni/codera-backend
+    python scripts/deploy_hf_space.py --repo-id shreyavni/revlo-backend
 
     # Preview the staged files without uploading:
     python scripts/deploy_hf_space.py --dry-run
@@ -24,12 +24,12 @@ from dotenv import load_dotenv
 
 ROOT = Path(__file__).resolve().parent.parent
 BACKEND_DIR = ROOT / "backend"
-DEFAULT_REPO_ID = "shreyavni/codera-backend"
+DEFAULT_REPO_ID = "shreyavni/revlo-backend"
 EXCLUDED_BACKEND_PREFIXES = ("test_",)
 EXCLUDED_BACKEND_FILES = {"train_dpo.py", "cli.py", "requirements-dpo.txt"}
 
 SPACE_README = """---
-title: CodEra Backend
+title: Revlo PR Backend
 emoji: 🤖
 colorFrom: yellow
 colorTo: gray
@@ -38,11 +38,11 @@ app_port: 7860
 pinned: false
 ---
 
-# CodEra Hosted Backend
+# Revlo PR Hosted Backend
 
-FastAPI backend for the CodEra Chrome extension (BYOK multi-agent PR review).
+FastAPI backend for the Revlo PR Chrome extension (BYOK multi-agent PR review).
 
-- Hosted mode is enabled by default (`CODERA_HOSTED_MODE=true`, static-only fix verification).
+- Hosted mode is enabled by default (`REVLO_HOSTED_MODE=true`, static-only fix verification).
 - Users supply their own Gemini/Groq key with each request; no server-side provider keys are needed.
 - Health check: `/health`
 - API docs: `/docs`
@@ -119,14 +119,14 @@ def deploy(repo_id: str, token: str, private: bool = False) -> str:
         private=private,
         exist_ok=True,
     )
-    with tempfile.TemporaryDirectory(prefix="codera-hf-space-") as temp_dir:
+    with tempfile.TemporaryDirectory(prefix="revlo-hf-space-") as temp_dir:
         stage_dir = Path(temp_dir)
         stage_space(stage_dir)
         commit = api.upload_folder(
             folder_path=str(stage_dir),
             repo_id=repo_id,
             repo_type="space",
-            commit_message="Deploy CodEra hosted backend",
+            commit_message="Deploy Revlo PR hosted backend",
         )
     return getattr(commit, "oid", str(commit))
 
@@ -146,7 +146,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if args.dry_run:
-        with tempfile.TemporaryDirectory(prefix="codera-hf-space-") as temp_dir:
+        with tempfile.TemporaryDirectory(prefix="revlo-hf-space-") as temp_dir:
             staged = stage_space(Path(temp_dir))
         print(f"Would upload {len(staged)} files to {args.repo_id}:")
         for path in staged:

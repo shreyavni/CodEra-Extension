@@ -9,17 +9,17 @@ import chromadb
 from code_indexer import extract_index_chunks
 from jina_embedding import JinaCodeEmbeddingFunction
 
-logger = logging.getLogger("codera.vector_store")
+logger = logging.getLogger("revlo.vector_store")
 
 # Guardrails for low-RAM laptops / free API budgets.
 MAX_DOCUMENT_CHARS = 8000
-MAX_TOTAL_CHARS = int(os.getenv("CODERA_MAX_INDEX_CHARS", "1500000"))
+MAX_TOTAL_CHARS = int(os.getenv("REVLO_MAX_INDEX_CHARS", "1500000"))
 UPSERT_BATCH_SIZE = 32
 
 
 def _collection_name(repo_name: str) -> str:
     digest = hashlib.sha256(repo_name.encode("utf-8")).hexdigest()[:32]
-    return f"codera_{digest}"
+    return f"revlo_{digest}"
 
 
 @lru_cache(maxsize=1)
@@ -60,7 +60,7 @@ def prepare_index_chunks(
             document = chunk["document"][:MAX_DOCUMENT_CHARS]
             if total_chars + len(document) > max_total_chars:
                 logger.warning(
-                    "Stopping repo indexing at %d chars (CODERA_MAX_INDEX_CHARS=%d)",
+                    "Stopping repo indexing at %d chars (REVLO_MAX_INDEX_CHARS=%d)",
                     total_chars,
                     max_total_chars,
                 )

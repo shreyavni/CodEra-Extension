@@ -187,7 +187,7 @@ class SandboxTests(unittest.TestCase):
     ):
         run_command.return_value = subprocess.CompletedProcess([], 0, "", "")
         content = "def add(a, b):\n    return a - b\n"
-        with patch.dict(os.environ, {"CODERA_HOSTED_MODE": "true"}):
+        with patch.dict(os.environ, {"REVLO_HOSTED_MODE": "true"}):
             result = sandbox.verify_suggested_code(
                 filename="app.py",
                 original_content=content,
@@ -208,7 +208,7 @@ class SandboxTests(unittest.TestCase):
     def test_non_hosted_mode_still_runs_pytest(self):
         content = "def add(a, b):\n    return a - b\n"
         with (
-            patch.dict(os.environ, {"CODERA_HOSTED_MODE": "false"}),
+            patch.dict(os.environ, {"REVLO_HOSTED_MODE": "false"}),
             patch.object(sandbox, "_get_shared_python_executable", return_value=Path("python")),
             patch.object(sandbox, "_run_command") as run_command,
         ):

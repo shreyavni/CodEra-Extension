@@ -18,7 +18,7 @@ from feedback import (
 
 def _feedback_request_key() -> FeedbackKeyRequest:
     return FeedbackKeyRequest(
-        pr_url="https://github.com/shreyavni/CodEra/pull/1",
+        pr_url="https://github.com/shreyavni/Revlo-PR/pull/1",
         filename="test.py",
         line=5,
         category="logic",
@@ -28,7 +28,7 @@ def _feedback_request_key() -> FeedbackKeyRequest:
 
 def _feedback_request(decision: str, **overrides) -> FeedbackRequest:
     payload = {
-        "pr_url": "https://github.com/shreyavni/CodEra/pull/1",
+        "pr_url": "https://github.com/shreyavni/Revlo-PR/pull/1",
         "filename": "test.py",
         "line": 5,
         "decision": decision,
@@ -65,7 +65,7 @@ class FeedbackTests(unittest.TestCase):
             with patch.dict(os.environ, {"FEEDBACK_LOG_PATH": str(path)}):
                 result = export_dpo_dataset()
 
-            self.assertEqual(result["filename"], "codera-dpo-dataset.jsonl")
+            self.assertEqual(result["filename"], "revlo-dpo-dataset.jsonl")
             self.assertNotIn("path", result)
             self.assertEqual(result["exported"], 1)
             row = json.loads(result["content"])
@@ -242,7 +242,7 @@ class FeedbackTests(unittest.TestCase):
                 overview = feedback_overview()
                 removed = remove_feedback(
                     FeedbackKeyRequest(
-                        pr_url="https://github.com/shreyavni/CodEra/pull/1",
+                        pr_url="https://github.com/shreyavni/Revlo-PR/pull/1",
                         filename="test.py",
                         line=5,
                         category="logic",

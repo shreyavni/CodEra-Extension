@@ -15,7 +15,7 @@ from sandbox_workspace import (
     safe_workspace_path,
 )
 
-logger = logging.getLogger("codera.sandbox")
+logger = logging.getLogger("revlo.sandbox")
 
 SANDBOX_TIMEOUT_SECONDS = int(os.getenv("SANDBOX_TIMEOUT_SECONDS", "180"))
 _VENV_LOCK = threading.Lock()
@@ -33,7 +33,7 @@ def _venv_python(venv_dir: Path) -> Path:
 
 
 def _create_venv(workspace: Path) -> Path:
-    venv_dir = workspace / ".codera-venv"
+    venv_dir = workspace / ".revlo-venv"
     workspace.mkdir(parents=True, exist_ok=True)
     result = subprocess.run(
         [
@@ -62,8 +62,8 @@ def _get_shared_python_executable() -> Path:
         if _SHARED_VENV_PYTHON and _SHARED_VENV_PYTHON.exists():
             return _SHARED_VENV_PYTHON
         version_tag = f"{sys.version_info.major}.{sys.version_info.minor}"
-        base_dir = Path(tempfile.gettempdir()) / f"codera-sandbox-venv-{version_tag}"
-        existing_python = _venv_python(base_dir / ".codera-venv")
+        base_dir = Path(tempfile.gettempdir()) / f"revlo-sandbox-venv-{version_tag}"
+        existing_python = _venv_python(base_dir / ".revlo-venv")
         if existing_python.exists():
             _SHARED_VENV_PYTHON = existing_python
             return existing_python
@@ -267,7 +267,7 @@ def _node_syntax_check(filename: str, patched_content: str) -> dict | None:
     suffix = Path(filename).suffix.lower()
     if suffix not in {".js", ".mjs", ".cjs"} or shutil.which("node") is None:
         return None
-    with tempfile.TemporaryDirectory(prefix="codera-node-") as temp_dir:
+    with tempfile.TemporaryDirectory(prefix="revlo-node-") as temp_dir:
         target = Path(temp_dir) / Path(filename).name
         target.write_text(patched_content, encoding="utf-8")
         try:
@@ -378,7 +378,7 @@ def verify_suggested_code(
     if suffix != ".py":
         return _verify_non_python_syntax(filename, patched_content)
 
-    with tempfile.TemporaryDirectory(prefix="codera-sandbox-") as temp_dir:
+    with tempfile.TemporaryDirectory(prefix="revlo-sandbox-") as temp_dir:
         workspace = Path(temp_dir)
         try:
             _materialize_workspace(workspace, patched_files, repo_files)

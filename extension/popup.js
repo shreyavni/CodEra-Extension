@@ -1,4 +1,4 @@
-const { DEFAULT_HOSTED_API_BASE, LOCAL_API_BASE, normalizeApiBase } = globalThis.CodEraShared;
+const { DEFAULT_HOSTED_API_BASE, LOCAL_API_BASE, normalizeApiBase } = globalThis.RevloShared;
 
 const PROVIDERS = {
   gemini: {
@@ -147,7 +147,7 @@ function asString(value) {
   return typeof value === "string" ? value : "";
 }
 
-feedbackController = globalThis.CodEraPopupFeedback.createFeedbackController({
+feedbackController = globalThis.RevloPopupFeedback.createFeedbackController({
   elements: {
     refreshFeedback,
     statAccepted,
@@ -220,11 +220,11 @@ function updateBackendUi() {
   } else if (mode === "custom") {
     backendApiBase = normalizeApiBase(apiBaseCustomInput.value);
     apiBaseHint.textContent =
-      "Enter the HTTPS URL (or local HTTP URL) of your self-hosted CodEra backend.";
+      "Enter the HTTPS URL (or local HTTP URL) of your self-hosted Revlo PR backend.";
   } else {
     backendApiBase = DEFAULT_HOSTED_API_BASE;
     apiBaseHint.textContent =
-      "Reviews go to the hosted CodEra API over HTTPS. Your provider key is sent only for your review request and is never stored by the backend.";
+      "Reviews go to the hosted Revlo PR API over HTTPS. Your provider key is sent only for your review request and is never stored by the backend.";
   }
 
   const localBackend = mode === "local";
@@ -361,7 +361,7 @@ async function checkHealth() {
   const sequence = ++healthSequence;
   const checkingLocal = previewIsLocal();
   backendDot.className = "status-dot is-checking";
-  backendTitle.textContent = "Checking CodEra API…";
+  backendTitle.textContent = "Checking Revlo PR API…";
   backendSub.textContent = checkingLocal
     ? previewApiBase()
     : `${previewApiBase()} (waking free hosted API if asleep)`;
@@ -371,7 +371,7 @@ async function checkHealth() {
   let response;
   try {
     response = await sendRuntimeMessage(
-      { type: "codera:health" },
+      { type: "revlo:health" },
       checkingLocal ? 9000 : 90000
     );
   } catch (error) {
@@ -389,7 +389,7 @@ async function checkHealth() {
 
   if (response && response.ok) {
     backendDot.className = "status-dot is-online";
-    backendTitle.textContent = "CodEra API connected";
+    backendTitle.textContent = "Revlo PR API connected";
     const providers = Array.isArray(response.data && response.data.providers)
       ? response.data.providers.length
       : 0;
@@ -398,7 +398,7 @@ async function checkHealth() {
     backendHint.hidden = true;
   } else {
     backendDot.className = "status-dot is-offline";
-    backendTitle.textContent = "CodEra API offline";
+    backendTitle.textContent = "Revlo PR API offline";
     backendSub.textContent = activeBase;
     backendHint.hidden = false;
     backendHint.textContent =

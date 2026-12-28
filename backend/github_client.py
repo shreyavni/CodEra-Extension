@@ -9,7 +9,7 @@ import requests
 from github import Github, GithubException
 from runtime_config import hosted_mode
 
-logger = logging.getLogger("codera.github")
+logger = logging.getLogger("revlo.github")
 
 SKIP_DIRS = {"node_modules", ".git", "dist", "build", "__pycache__", ".next", "venv", ".venv"}
 CODE_EXTENSIONS = {
@@ -18,7 +18,7 @@ CODE_EXTENSIONS = {
     ".cs", ".swift", ".kt", ".kts", ".scala",
 }
 MAX_FILE_BYTES = 40_000
-MAX_EXTRACTED_CHARS = int(os.getenv("CODERA_MAX_REPO_CHARS", "2500000"))
+MAX_EXTRACTED_CHARS = int(os.getenv("REVLO_MAX_REPO_CHARS", "2500000"))
 HOSTED_MAX_ARCHIVE_MB = 15
 LOCAL_MAX_ARCHIVE_MB = 30
 ARCHIVE_DOWNLOAD_TIMEOUT = 60
@@ -28,7 +28,7 @@ def max_archive_bytes() -> int:
     """Caps the zipball download; hosted mode uses a smaller default to limit abuse."""
     default_mb = HOSTED_MAX_ARCHIVE_MB if hosted_mode() else LOCAL_MAX_ARCHIVE_MB
     try:
-        megabytes = int(os.getenv("CODERA_MAX_ARCHIVE_MB", str(default_mb)))
+        megabytes = int(os.getenv("REVLO_MAX_ARCHIVE_MB", str(default_mb)))
     except (TypeError, ValueError):
         megabytes = default_mb
     return max(1, megabytes) * 1024 * 1024
@@ -95,12 +95,12 @@ def _fetch_repo_files_via_archive(
     url = f"https://api.github.com/repos/{repo_name}/zipball/{head_sha}"
     headers = {
         "Accept": "application/vnd.github+json",
-        "User-Agent": "CodEra-PR-Reviewer/1.0",
+        "User-Agent": "Revlo PR-PR-Reviewer/1.0",
     }
     if github_token:
         headers["Authorization"] = f"Bearer {github_token}"
 
-    with tempfile.TemporaryDirectory(prefix="codera-repo-") as temp_dir:
+    with tempfile.TemporaryDirectory(prefix="revlo-repo-") as temp_dir:
         zip_path = Path(temp_dir) / "repo.zip"
         downloaded = 0
         archive_limit = max_archive_bytes()
@@ -232,7 +232,7 @@ def _review_summary_body(comments: list[dict]) -> str:
     breakdown = " · ".join(
         f"{severity}: {counts[severity]}" for severity in ("critical", "high", "medium", "low")
     )
-    return f"🤖 **CodEra AI Review** — found {len(comments)} verified issue(s) ({breakdown})."
+    return f"🤖 **Revlo PR AI Review** — found {len(comments)} verified issue(s) ({breakdown})."
 
 
 def _inline_body(comment: dict) -> str:
@@ -284,7 +284,7 @@ def post_pr_review(pr, comments: list[dict]) -> dict:
     except GithubException as exc:
         if exc.status == 422:
             logger.warning("GitHub returned 422 for inline comments; falling back to summary comment.")
-            lines = ["🤖 **CodEra AI Review (Summary Fallback)**\n"]
+            lines = ["🤖 **Revlo PR AI Review (Summary Fallback)**\n"]
             for comment in comments:
                 lines.append(
                     f"- **`{comment['filename']}:{comment['line']}`** "

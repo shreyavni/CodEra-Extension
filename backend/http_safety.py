@@ -67,23 +67,23 @@ def env_int(name: str, default: int, minimum: int = 0) -> int:
 
 
 def max_request_bytes() -> int:
-    return env_int("CODERA_MAX_REQUEST_BYTES", 1_000_000, minimum=1024)
+    return env_int("REVLO_MAX_REQUEST_BYTES", 1_000_000, minimum=1024)
 
 
 def max_concurrent_reviews() -> int:
-    return env_int("CODERA_MAX_CONCURRENT_REVIEWS", 4, minimum=1)
+    return env_int("REVLO_MAX_CONCURRENT_REVIEWS", 4, minimum=1)
 
 
 def review_rate_limit() -> int:
-    return env_int("CODERA_RATE_LIMIT_REVIEWS", 20, minimum=0)
+    return env_int("REVLO_RATE_LIMIT_REVIEWS", 20, minimum=0)
 
 
 def feedback_rate_limit() -> int:
-    return env_int("CODERA_RATE_LIMIT_FEEDBACK", 120, minimum=0)
+    return env_int("REVLO_RATE_LIMIT_FEEDBACK", 120, minimum=0)
 
 
 def rate_window_seconds() -> int:
-    return env_int("CODERA_RATE_LIMIT_WINDOW_SECONDS", 300, minimum=1)
+    return env_int("REVLO_RATE_LIMIT_WINDOW_SECONDS", 300, minimum=1)
 
 
 _ACTIVE_REVIEWS = 0
