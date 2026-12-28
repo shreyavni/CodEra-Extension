@@ -12,6 +12,7 @@ const { DEFAULT_HOSTED_API_BASE, LOCAL_API_BASE, normalizeApiBase } = globalThis
 const REVIEW_TIMEOUT_MS = 12 * 60 * 1000;
 const FEEDBACK_TIMEOUT_MS = 20 * 1000;
 const HEALTH_TIMEOUT_MS = 6000;
+const HOSTED_WAKE_TIMEOUT_MS = 75 * 1000;
 const CLIENT_ID_KEY = "coderaClientId";
 const BACKEND_START_HINT =
   "Start it from the backend folder: .\\venv312\\Scripts\\python.exe -m uvicorn main:app --host 127.0.0.1 --port 8000";
@@ -101,11 +102,32 @@ function configError(error, config) {
   return wrapped;
 }
 
+function startKeepAlive() {
+  // MV3 workers can be suspended while waiting on a long request. Periodic
+  // extension API calls keep the worker alive during a free-tier cold start.
+  const timer = setInterval(() => {
+    try {
+      chrome.runtime.getPlatformInfo(() => {
+        void chrome.runtime.lastError;
+      });
+    } catch {
+      /* ignore */
+    }
+  }, 20000);
+  return () => clearInterval(timer);
+}
+
 async function requestJson(path, { method = "GET", body, timeoutMs = 20000, signal } = {}) {
   const config = await resolveApiConfig();
   const clientId = await getClientId();
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  // Free hosted services (Render) sleep when idle and can take ~1 minute to
+  // wake, so non-local requests get at least HOSTED_WAKE_TIMEOUT_MS.
+  const effectiveTimeoutMs = config.hosted
+    ? Math.max(timeoutMs, HOSTED_WAKE_TIMEOUT_MS)
+    : timeoutMs;
+  const timer = setTimeout(() => controller.abort(), effectiveTimeoutMs);
+  const stopKeepAlive = startKeepAlive();
   const forwardAbort = () => controller.abort();
   if (signal) {
     if (signal.aborted) controller.abort();
@@ -131,7 +153,7 @@ async function requestJson(path, { method = "GET", body, timeoutMs = 20000, sign
       if (controller.signal.aborted) {
         throw configError(
           new Error(
-            `The CodEra backend did not respond within ${Math.round(timeoutMs / 1000)} seconds.`
+            `The CodEra backend did not respond within ${Math.round(effectiveTimeoutMs / 1000)} seconds.`
           ),
           config
         );
@@ -161,6 +183,7 @@ async function requestJson(path, { method = "GET", body, timeoutMs = 20000, sign
     throw configError(error, config);
   } finally {
     clearTimeout(timer);
+    stopKeepAlive();
     if (signal) signal.removeEventListener("abort", forwardAbort);
   }
 }

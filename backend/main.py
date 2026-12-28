@@ -41,7 +41,7 @@ from http_safety import (  # noqa: E402
     review_slot,
 )
 from llm_client import LLMError  # noqa: E402
-from runtime_config import hosted_mode  # noqa: E402
+from runtime_config import hosted_mode, lightweight_mode  # noqa: E402
 
 DEBUG = os.getenv("DEBUG", "false").lower() == "true"
 logging.basicConfig(
@@ -247,6 +247,7 @@ def health_check():
         "version": app.version,
         "hosted": hosted,
         "verification": "static" if hosted else "sandbox",
+        "rag": "lexical" if lightweight_mode() else "vector",
     }
 
 

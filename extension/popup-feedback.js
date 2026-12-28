@@ -10,6 +10,8 @@
 
   const EMPTY_FEEDBACK_TEXT =
     "No feedback yet. Open a GitHub PR, run a review, and Accept or Reject a finding.";
+  // Free hosted deployments sleep when idle and may need ~1 minute to wake.
+  const REQUEST_TIMEOUT_MS = 90000;
 
   function makeNode(tag, className, text) {
     const node = document.createElement(tag);
@@ -257,7 +259,10 @@
       refreshFeedback.textContent = "Refreshing…";
 
       try {
-        const response = await sendRuntimeMessage({ type: "codera:feedback-list" });
+        const response = await sendRuntimeMessage(
+          { type: "codera:feedback-list" },
+          REQUEST_TIMEOUT_MS
+        );
         if (sequence !== feedbackRequestSeq) return;
         if (!response || !response.ok) {
           throw new Error((response && response.error) || "Could not load feedback.");
@@ -308,7 +313,7 @@
             model: item.model || "",
             verification_status: item.verification_status || "",
           },
-        });
+        }, REQUEST_TIMEOUT_MS);
         if (!response || !response.ok) {
           throw new Error((response && response.error) || "Could not save feedback.");
         }
@@ -349,7 +354,7 @@
             category: item.category || "",
             comment: item.comment || "",
           },
-        });
+        }, REQUEST_TIMEOUT_MS);
         if (!response || !response.ok) {
           throw new Error((response && response.error) || "Could not clear feedback.");
         }
@@ -379,7 +384,10 @@
       showFeedbackStatus("Building and downloading DPO dataset…");
 
       try {
-        const response = await sendRuntimeMessage({ type: "codera:feedback-export" }, 30000);
+        const response = await sendRuntimeMessage(
+          { type: "codera:feedback-export" },
+          REQUEST_TIMEOUT_MS
+        );
         if (!response || !response.ok) {
           throw new Error((response && response.error) || "DPO export failed.");
         }

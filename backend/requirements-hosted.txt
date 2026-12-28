@@ -1,0 +1,15 @@
+# Minimal runtime dependencies for free-tier hosted deployments (e.g. Render free).
+# Run with CODERA_HOSTED_MODE=true and CODERA_LIGHTWEIGHT_MODE=true so the backend
+# uses lexical repo retrieval and never imports ChromaDB / ONNX / Jina embeddings.
+# Local development and full self-hosting use backend/requirements.txt instead.
+fastapi
+uvicorn
+pydantic
+PyGithub
+requests
+httpx
+google-genai
+tree-sitter-language-pack==2.3.0
+langgraph
+python-dotenv
+ruff

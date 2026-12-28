@@ -24,12 +24,12 @@ This data stays in your Chrome profile until you clear it or uninstall the exten
 
 ## 2. Data sent to the CodEra backend
 
-When you start a review, the extension sends the pull request URL, your saved settings (provider, API key, model, optional GitHub token, posting and style flags), and your anonymous installation ID over HTTPS to the configured backend. The default hosted API is `https://shreyavni-codera-backend.hf.space`.
+When you start a review, the extension sends the pull request URL, your saved settings (provider, API key, model, optional GitHub token, posting and style flags), and your anonymous installation ID over HTTPS to the configured backend. The default hosted API is `https://shreyavni-codera-backend.onrender.com`.
 
 The backend then:
 
 - **Fetches the pull request** and repository snapshot from GitHub, using your GitHub token if you supplied one, and otherwise anonymously.
-- **Indexes repository code** with Tree-sitter, Jina ONNX code embeddings (`jina-embeddings-v2-base-code`), and ChromaDB in ephemeral container storage (`/tmp`) to retrieve review context.
+- **Retrieves repository review context.** The default free hosted tier runs on Render's free web service with lightweight lexical keyword-overlap retrieval (no embedding model) and ephemeral storage (`/tmp`). A full/self-hosted deployment may instead use Tree-sitter chunks, Jina ONNX code embeddings (`jina-embeddings-v2-base-code`), and ChromaDB in ephemeral storage.
 - **Sends review prompts to the AI provider you selected.** For Gemini or Groq, the PR diff and selected repository context are sent to that provider's API using your key. Ollama is available only with a local/self-hosted backend; the hosted service rejects it.
 - **Verifies suggested fixes.** The hosted API runs static checks only — `py_compile`, a Ruff comparison against the original line, and Tree-sitter or Node syntax checks. It does not create virtual environments or execute repository tests. A local/self-hosted backend may additionally execute repository tests from the PR snapshot in a temporary workspace.
 - **Stores Accept/Reject feedback per installation** in a server-side JSONL log keyed by your anonymous installation ID. Opening the popup's Feedback / DPO tab returns only your own deduplicated summary; clearing a decision removes that finding for your installation. Export returns your JSONL dataset as content that the extension downloads in the browser — no server-side export file is created. Changing Accept ↔ Reject replaces the earlier decision for that finding.
@@ -46,6 +46,7 @@ CodEra does not control these services. When you use them, their own privacy pol
 - **GitHub** — reading pull requests/repositories and posting reviews: <https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement>
 - **Google Gemini API** (if selected): <https://ai.google.dev/gemini-api/terms> and <https://policies.google.com/privacy>
 - **Groq API** (if selected): <https://groq.com/privacy-policy/>
+- **Render** — cloud hosting provider for the default hosted CodEra API: <https://render.com/privacy>
 - **Ollama** (local/self-hosted only): runs on your machine: <https://ollama.com/>
 
 Your use of a provider's free tier is also subject to that provider's quotas, terms, and data-use practices (for example, free-tier inputs may be used to improve their models). Choose local Ollama if you need reviews to stay entirely offline.
@@ -61,7 +62,7 @@ Your use of a provider's free tier is also subject to that provider's quotas, te
 ## 5. Data retention and deletion
 
 - **Browser data:** Open the CodEra popup, clear the fields you want to remove and save; or remove the extension from `chrome://extensions` (which deletes its local storage). Individual feedback decisions can be cleared from the popup's Feedback / DPO tab, which also removes the decision from the backend for your installation.
-- **Hosted feedback:** stored on ephemeral backend storage and keyed only by your anonymous installation ID. Clear decisions in the Feedback / DPO tab to remove them; container storage may also be reset on redeploy. DPO exports are downloaded directly to your browser.
+- **Hosted feedback:** stored on ephemeral backend storage and keyed only by your anonymous installation ID. Clear decisions in the Feedback / DPO tab to remove them; backend storage may also be reset on redeploy, restart, or free-tier spin-down (the default Render free service spins down after 15 minutes idle). DPO exports are downloaded directly to your browser.
 - **Self-hosted/local backend data:** Delete `backend/feedback/` and `backend/chroma/`, or your configured `FEEDBACK_LOG_PATH` / `CHROMA_PERSIST_DIR` locations.
 - **Third-party data:** Refer to GitHub, Google, or Groq for data you sent to those services.
 

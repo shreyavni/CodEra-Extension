@@ -2,7 +2,12 @@ import unittest
 from unittest.mock import patch
 
 import code_indexer
-from tree_sitter_language_pack import Error as TreeSitterPackError
+
+TreeSitterPackError = code_indexer.TreeSitterPackError
+requires_tree_sitter = unittest.skipUnless(
+    code_indexer.TREE_SITTER_AVAILABLE,
+    "tree_sitter_language_pack native library is unavailable on this machine",
+)
 
 
 class CodeIndexerTests(unittest.TestCase):
@@ -12,6 +17,7 @@ class CodeIndexerTests(unittest.TestCase):
     def tearDown(self):
         code_indexer._get_parser.cache_clear()
 
+    @requires_tree_sitter
     def test_python_ast_chunks_include_dependencies_and_imports(self):
         source = (
             "import os\n"
@@ -47,6 +53,7 @@ class CodeIndexerTests(unittest.TestCase):
         self.assertEqual(chunks[0]["metadata"]["kind"], "fallback")
         self.assertIn("function f()", chunks[0]["document"])
 
+    @requires_tree_sitter
     def test_lambdas_on_same_line_get_unique_chunk_ids(self):
         chunks = code_indexer.extract_ast_chunks(
             "handlers.py",
@@ -65,6 +72,7 @@ class CodeIndexerTests(unittest.TestCase):
         ):
             self.assertIsNone(code_indexer.has_syntax_errors("app.js", "function f() {}"))
 
+    @requires_tree_sitter
     def test_has_syntax_errors_detects_python_syntax_error(self):
         self.assertFalse(code_indexer.has_syntax_errors("ok.py", "def f():\n    return 1\n"))
         self.assertTrue(code_indexer.has_syntax_errors("bad.py", "def f(:\n"))

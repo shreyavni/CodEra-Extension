@@ -28,7 +28,7 @@
   "permissions": ["storage"],
   "host_permissions": [
     "https://github.com/*",
-    "https://shreyavni-codera-backend.hf.space/*",
+    "https://shreyavni-codera-backend.onrender.com/*",
     "http://127.0.0.1:8000/*",
     "http://localhost:8000/*"
   ],

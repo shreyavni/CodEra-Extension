@@ -285,6 +285,28 @@ class Step2PipelineTests(unittest.TestCase):
         self.assertEqual(len(result), 1)
         self.assertEqual(result[0]["original_code"], "    x = 1")
 
+    def test_lightweight_mode_uses_lexical_rag_for_named_repo(self):
+        with (
+            patch.object(agents, "lightweight_mode", return_value=True),
+            patch.object(agents, "build_rag_context", return_value="lexical context") as lexical,
+            patch.object(agents, "build_vector_rag_context") as vector,
+        ):
+            context = agents._resolve_rag_context("owner/repo", [{"path": "a.py"}], [], object())
+        self.assertEqual(context, "lexical context")
+        lexical.assert_called_once()
+        vector.assert_not_called()
+
+    def test_default_mode_uses_vector_rag_for_named_repo(self):
+        with (
+            patch.object(agents, "lightweight_mode", return_value=False),
+            patch.object(agents, "build_rag_context") as lexical,
+            patch.object(agents, "build_vector_rag_context", return_value="vector context") as vector,
+        ):
+            context = agents._resolve_rag_context("owner/repo", [{"path": "a.py"}], [], object())
+        self.assertEqual(context, "vector context")
+        lexical.assert_not_called()
+        vector.assert_called_once()
+
     def test_summarize_comments(self):
         summary = agents.summarize_comments(
             [

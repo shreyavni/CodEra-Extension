@@ -1,0 +1,53 @@
+# Free hosted backend blueprint for Render (no credit card, no paid plan).
+#
+# In the Render Dashboard: New > Blueprint > select this repository.
+# Render creates https://shreyavni-codera-backend.onrender.com on the free plan.
+#
+# Free-plan notes:
+# - Spins down after 15 minutes without traffic; first request may take ~1 minute to wake.
+# - 512 MB RAM / 0.1 CPU, so CODERA_LIGHTWEIGHT_MODE=true uses lexical repo retrieval
+#   instead of loading ONNX embeddings + ChromaDB.
+# - Ephemeral filesystem: /tmp feedback/chroma data resets on spin-down/redeploy.
+# - 750 instance hours + 5 GB bandwidth per month. Without a payment method, Render
+#   suspends free services for the rest of the month instead of billing overages.
+services:
+  - type: web
+    name: shreyavni-codera-backend
+    runtime: python
+    plan: free
+    region: oregon
+    healthCheckPath: /health
+    buildCommand: pip install -r backend/requirements-hosted.txt
+    startCommand: uvicorn main:app --app-dir backend --host 0.0.0.0 --port $PORT
+    autoDeployTrigger: commit
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"
+      - key: CODERA_HOSTED_MODE
+        value: "true"
+      - key: CODERA_LIGHTWEIGHT_MODE
+        value: "true"
+      - key: CODERA_ALLOWED_ORIGINS
+        value: "*"
+      - key: CODERA_MAX_CONCURRENT_REVIEWS
+        value: "1"
+      - key: CODERA_MAX_ARCHIVE_MB
+        value: "10"
+      - key: CODERA_MAX_REQUEST_BYTES
+        value: "1000000"
+      - key: CODERA_RATE_LIMIT_REVIEWS
+        value: "10"
+      - key: CODERA_RATE_LIMIT_FEEDBACK
+        value: "60"
+      - key: CODERA_RATE_LIMIT_WINDOW_SECONDS
+        value: "300"
+      - key: CHROMA_PERSIST_DIR
+        value: /tmp/chroma
+      - key: FEEDBACK_LOG_PATH
+        value: /tmp/feedback/preferences.jsonl
+      - key: HF_HOME
+        value: /tmp/hf
+      - key: ANONYMIZED_TELEMETRY
+        value: "false"
+      - key: DEBUG
+        value: "false"

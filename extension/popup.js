@@ -345,17 +345,35 @@ function previewApiBase() {
   return DEFAULT_HOSTED_API_BASE;
 }
 
+function previewIsLocal() {
+  const mode = apiBaseModeSelect.value;
+  if (mode === "local") return true;
+  if (mode !== "custom") return false;
+  try {
+    const hostname = new URL(normalizeApiBase(apiBaseCustomInput.value)).hostname;
+    return hostname === "127.0.0.1" || hostname === "localhost";
+  } catch {
+    return false;
+  }
+}
+
 async function checkHealth() {
   const sequence = ++healthSequence;
+  const checkingLocal = previewIsLocal();
   backendDot.className = "status-dot is-checking";
   backendTitle.textContent = "Checking CodEra API…";
-  backendSub.textContent = previewApiBase();
+  backendSub.textContent = checkingLocal
+    ? previewApiBase()
+    : `${previewApiBase()} (waking free hosted API if asleep)`;
   backendHint.hidden = true;
   refreshHealth.classList.add("is-checking");
 
   let response;
   try {
-    response = await sendRuntimeMessage({ type: "codera:health" }, 9000);
+    response = await sendRuntimeMessage(
+      { type: "codera:health" },
+      checkingLocal ? 9000 : 90000
+    );
   } catch (error) {
     response = { ok: false, error: error.message };
   }
@@ -386,7 +404,7 @@ async function checkHealth() {
     backendHint.textContent =
       activeMode === "local"
         ? "Start the backend from the repo root: cd backend, then .\\venv312\\Scripts\\python.exe -m uvicorn main:app --host 127.0.0.1 --port 8000"
-        : "Check your internet connection and press Refresh. If the hosted API is asleep it can take a few seconds to wake up. If it keeps failing, switch the Backend setting to Local or Custom URL.";
+        : "Check your internet connection and press Refresh. The free hosted API sleeps after 15 minutes of inactivity, so the first check can take up to a minute to wake it. If it keeps failing, switch the Backend setting to Local or Custom URL.";
   }
 }
 

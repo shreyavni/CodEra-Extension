@@ -301,12 +301,14 @@
         <p>When you start a review, the extension sends the pull request URL, your saved settings (provider, API key,
             model, optional GitHub token, posting and style flags), and your anonymous installation ID over HTTPS to
             the configured backend. The default hosted API is
-            <code>https://shreyavni-codera-backend.hf.space</code>. The backend then:</p>
+            <code>https://shreyavni-codera-backend.onrender.com</code>. The backend then:</p>
         <ul>
             <li><strong>Fetches the pull request and repository snapshot from GitHub</strong> using your GitHub token if
                 you supplied one, and otherwise anonymously.</li>
-            <li><strong>Indexes repository code</strong> with Tree-sitter, Jina ONNX code embeddings, and ChromaDB in
-                ephemeral container storage (<code>/tmp</code>) to retrieve review context.</li>
+            <li><strong>Retrieves repository review context.</strong> The default free hosted tier runs on Render's free
+                web service with lightweight lexical keyword-overlap retrieval (no embedding model) and ephemeral
+                storage (<code>/tmp</code>). A full/self-hosted deployment may instead use Tree-sitter chunks, Jina
+                ONNX code embeddings, and ChromaDB in ephemeral storage.</li>
             <li><strong>Sends review prompts to the AI provider you selected.</strong> For Gemini or Groq, the PR diff
                 and selected repository context are sent to that provider's API using your key. Ollama is available only
                 with a local/self-hosted backend; the hosted service rejects it.</li>
@@ -341,6 +343,8 @@
                     target="_blank">Google Privacy Policy</a>.</li>
             <li><a href="https://groq.com/privacy-policy/" rel="noopener noreferrer" target="_blank">Groq Privacy
                     Policy</a>.</li>
+            <li><a href="https://render.com/privacy" rel="noopener noreferrer" target="_blank">Render Privacy Policy</a>
+                — cloud hosting provider for the default hosted CodEra API.</li>
             <li><a href="https://ollama.com/" rel="noopener noreferrer" target="_blank">Ollama</a> — only for local or
                 self-hosted use; runs on your machine and needs no key.</li>
         </ul>
@@ -362,8 +366,9 @@
                 from the Feedback / DPO tab (which also removes them from the backend for your installation), or remove
                 the extension from <code>chrome://extensions</code> to delete its local storage.</li>
             <li><strong>Hosted feedback:</strong> stored on ephemeral backend storage and keyed only by your anonymous
-                installation ID. Clear decisions in the Feedback / DPO tab to remove them; container storage may also be
-                reset on redeploy. DPO exports are downloaded directly to your browser.</li>
+                installation ID. Clear decisions in the Feedback / DPO tab to remove them; backend storage may also be
+                reset on redeploy, restart, or free-tier spin-down (the default Render free service spins down after 15
+                minutes idle). DPO exports are downloaded directly to your browser.</li>
             <li><strong>Self-hosted/local backend data:</strong> delete <code>backend/feedback/</code> and
                 <code>backend/chroma/</code>, or your configured <code>FEEDBACK_LOG_PATH</code> and
                 <code>CHROMA_PERSIST_DIR</code>.</li>

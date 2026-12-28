@@ -13,11 +13,12 @@ clicking **Submit for review**.
 ## 1. Before you submit
 
 1. **Deploy the hosted backend first.** The extension defaults to the hosted HTTPS API
-   `https://shreyavni-codera-backend.hf.space` (Hugging Face Docker Space built from the root `Dockerfile`; note
-   Hugging Face now requires a PRO subscription for Docker Spaces, or deploy the same Dockerfile to another container
-   host such as Google Cloud Run - see the repository `README.md` → *Deploying the hosted backend*). Confirm
-   `<hosted-url>/health` returns `"hosted": true` and `"verification": "static"`. If you deploy under a different
-   hostname, update all of:
+   `https://shreyavni-codera-backend.onrender.com` — a **Render free web service** defined by `render.yaml` (no credit
+   card or paid plan; sleeps after 15 minutes idle and wakes in about a minute). Apply the Blueprint in the Render
+   Dashboard (see the repository `README.md` → *Deploying the hosted backend*). Confirm
+   `<hosted-url>/health` returns `"hosted": true`, `"verification": "static"`, and `"rag": "lexical"`. Hugging Face
+   Docker Spaces now require a PRO subscription, and Google Cloud Run requires a billing account, so Render is the
+   zero-cost/no-card option covered here. If you deploy under a different hostname, update all of:
    - `extension/shared.js` → `DEFAULT_HOSTED_API_BASE`
    - `extension/manifest.json` → `host_permissions` (and `homepage_url` if needed)
    - `extension/popup.html` → the hosted API docs link
@@ -85,8 +86,8 @@ English
 CodEra reviews GitHub pull requests with a multi-agent AI pipeline that understands your repository, verifies its own suggested fixes, and learns from your feedback.
 
 WHY CODERA
-• Works right away — download, load unpacked, paste your own free Gemini or Groq API key, and review PRs. No localhost, no Python install, no account.
-• Repository-aware reviews — AST-aware indexing (Tree-sitter + code embeddings + ChromaDB) gives the agents context from the whole repo, not just the diff.
+• Works right away — download, load unpacked, paste your own free Gemini or Groq API key, and review PRs. No localhost, no Python install, no account. The default hosted API runs on Render's free web tier (no credit card or paid plan); it sleeps after 15 minutes idle, so the first request may take about a minute to wake.
+• Repository-aware reviews — the free hosted tier retrieves repo context with lightweight lexical keyword matching to fit a 512 MB free instance; self-hosted mode adds AST-aware indexing (Tree-sitter + Jina code embeddings + ChromaDB) for full vector RAG over the whole repo.
 • Three cooperating agents — a Security & Bug Hunter, a Context Verifier, and a Patch Generator find issues, reject false positives, and propose exact fixes.
 • Verified fixes — every suggested fix is applied in an isolated workspace and checked with compile/syntax checks and a Ruff diff before it is shown as verified. Unverifiable fixes are clearly withheld.
 • Bring your own key — use Google Gemini's free tier or Groq's free tier. Your key stays in Chrome and is sent over HTTPS only with each review request; the hosted API uses it in memory and never stores it. No account, no telemetry, no analytics.
@@ -153,7 +154,7 @@ Review GitHub pull requests with AI, display suggested code fixes verified befor
 | --- | --- |
 | `storage` | Stores the user's backend connection choice, random installation ID, provider choice, model override, AI API key, optional GitHub token, review preferences, up to 8 cached PR reviews, and Accept/Reject feedback decisions locally in the browser. |
 | Host permission `https://github.com/*` | Required for the content script that adds the CodEra launcher/panel to GitHub pull request pages and reads the current PR URL. |
-| Host permission `https://shreyavni-codera-backend.hf.space/*` | Required for the MV3 service worker to call the hosted CodEra BYOK API for `/health`, `/review`, and `/feedback` (the default backend configured in the extension). |
+| Host permission `https://shreyavni-codera-backend.onrender.com/*` | Required for the MV3 service worker to call the hosted CodEra BYOK API for `/health`, `/review`, and `/feedback` (the default backend configured in the extension). |
 | Host permission `http://127.0.0.1:8000/*` and `http://localhost:8000/*` | Required for the MV3 service worker to call the user's own locally running CodEra backend when they switch the Backend setting to Local. |
 | Optional host permission (requested at runtime for Custom URL) | Only requested if the user chooses **Backend → Custom URL** and enters their own HTTPS self-hosted backend; needed to call that endpoint. Not granted by default. |
 
@@ -192,7 +193,7 @@ source. The UI uses strict MV3 CSP with no inline scripts and no `eval`/`new Fun
 CodEra is a free, BYOK (bring-your-own-key) extension. By default it calls a hosted HTTPS API, so no local setup is needed; it also supports a self-hosted/local backend.
 
 HOSTED SETUP (about 1 minute):
-1. Click the CodEra toolbar icon. Confirm the Settings tab shows Backend = "Hosted (recommended)" and the status card turns green ("Hosted API" connected, 2 providers).
+1. Click the CodEra toolbar icon. Confirm the Settings tab shows Backend = "Hosted (recommended)" and the status card turns green ("Hosted API" connected, 2 providers). The free Render API may need up to a minute to wake after 15 minutes idle; the popup shows a waking status while it waits.
 2. Select Gemini (or Groq), paste a free API key (Google AI Studio: https://aistudio.google.com/app/apikey, or Groq: https://console.groq.com/keys), and press "Save settings".
 3. Open any public GitHub pull request (for example, pick one with a small diff) and click the "Review PR" button at the bottom right. A review typically takes 30-180 seconds and the panel shows the findings, verified fixes, and Accept/Reject buttons.
 4. Open the popup's "Feedback / DPO" tab to see your decisions, switch a decision, clear it, or click "Export DPO dataset" to download codera-dpo-dataset.jsonl to your browser.
@@ -212,13 +213,14 @@ If the network or hosted API is unavailable, the extension still installs cleanl
 
 ```text
 Hosted BYOK release — no localhost required.
-• New hosted HTTPS API (FastAPI Docker image included) so users can run reviews without installing Python or starting uvicorn.
+• New hosted HTTPS API on Render's free web service (Blueprint in render.yaml; FastAPI Docker image also included) so users can run reviews without installing Python, starting uvicorn, or paying for hosting.
 • Bring-your-own-key Gemini and Groq requests: keys are sent per request over HTTPS, used in memory by the hosted API, and never written to disk or logged.
 • New Backend connection setting in the popup: Hosted (recommended), Local (127.0.0.1:8000 / localhost:8000), or a Custom HTTPS URL (optional permission requested only when used).
+• Free-tier hosted mode uses lightweight lexical repository retrieval (no ONNX/ChromaDB) to fit 512 MB; self-hosted mode keeps full Jina + ChromaDB vector RAG.
 • Ollama remains available for local/self-hosted use and is hidden/disabled in hosted mode; the hosted API rejects it.
-• Hosted safety: required per-install X-Codera-Client-Id header, per-client feedback isolation, per-client rate limits, concurrency cap, request-size limit, strict GitHub PR URL validation, and static-only fix verification (compile, syntax, Ruff diff; no pytest or venv creation).
-• DPO export now returns JSONL content and downloads codera-dpo-dataset.jsonl directly in the browser; no server-side export file is written.
-• Updated website, privacy policy, README, and Docker deployment files for the hosted BYOK architecture.
+• Hosted safety: required per-install X-Codera-Client-Id header, per-client feedback isolation, per-client and per-IP rate limits, concurrency cap, request-size limit, strict GitHub PR URL validation, and static-only fix verification (compile, syntax, Ruff diff; no pytest or venv creation).
+• DPO export returns JSONL content and downloads codera-dpo-dataset.jsonl directly in the browser; no server-side export file is written.
+• Updated website, privacy policy, README, and deployment files for the hosted BYOK architecture.
 
 Version 1.1.0 (earlier):
 • Polished, accessible review panel with dark/light GitHub themes, severity filters, verified-fix badges, copy buttons, loading progress, cancel, and cached last-review results.
@@ -242,7 +244,7 @@ Before each release, verify:
 - [ ] `backend\venv312\Scripts\python.exe -m ruff check backend evaluation scripts` passes.
 - [ ] `node --check extension\background.js`, `content.js`, `popup.js`, and `docs\site.js` pass.
 - [ ] `backend\venv312\Scripts\python.exe scripts\package_extension.py --check-only` says `Extension is valid.`
-- [ ] Hosted `/health` returns `"hosted": true` and `"verification": "static"`; a real review works with a Gemini or Groq key from the unpacked extension.
+- [ ] Hosted `/health` returns `"hosted": true`, `"verification": "static"`, and `"rag": "lexical"`; a real review works with a Gemini or Groq key from the unpacked extension.
 - [ ] Website (`docs/index.html`): desktop + mobile layouts, screenshot tabs + lightbox, FAQ accordion, copy-command button, privacy link, hosted copy (no "no servers"/"local-first" claims), and the **Download extension** button downloads the current v1.2.0 zip.
 - [ ] Popup: Backend Hosted/Local/Custom selector, custom URL permission prompt, hosted online/offline states, provider tabs (Ollama hidden unless Local), key show/hide, validation, save confirmation.
 - [ ] Popup Feedback / DPO tab: totals, recent decisions, DPO mapping, change Accept ↔ Reject, two-click Clear, Export DPO dataset (browser download of `codera-dpo-dataset.jsonl`), Refresh, empty/offline states.
@@ -269,16 +271,20 @@ Before each release, verify:
 
 ## 7. Why a backend is required (hosted or self-hosted)
 
-CodEra's repository-aware pipeline runs Tree-sitter parsing, Jina ONNX code embeddings, ChromaDB indexing,
-multi-agent LangGraph orchestration, static scanners, and fix verification. Those need Python and a writable
-filesystem, so the extension is intentionally a thin, inspectable UI over a CodEra backend.
+CodEra's repository-aware pipeline runs Tree-sitter parsing, repository retrieval (lexical keyword matching on the
+free hosted tier; Jina ONNX code embeddings + ChromaDB when self-hosted), multi-agent LangGraph orchestration, static
+scanners, and fix verification. Those need Python and a writable filesystem, so the extension is intentionally a thin,
+inspectable UI over a CodEra backend.
 
-- **Hosted mode (default):** the backend runs as a Docker container behind HTTPS. It accepts only user-supplied BYOK
-  keys, keeps no accounts, stores feedback keyed by a random per-installation ID, and performs static verification only
-  (no repository code execution). Users need no localhost or Python.
+- **Hosted mode (default):** the backend runs on Render's free web service (`render.yaml`) behind HTTPS. It accepts
+  only user-supplied BYOK keys, keeps no accounts, stores feedback keyed by a random per-installation ID, uses
+  `CODERA_LIGHTWEIGHT_MODE=true` (lexical retrieval, no ONNX/ChromaDB) to fit 512 MB, and performs static verification
+  only (no repository code execution). The free tier sleeps after 15 minutes idle and wakes in about a minute. Users
+  need no localhost or Python.
 - **Local/self-hosted mode:** users can run the same backend with `uvicorn` or the included `Dockerfile` and point the
-  extension at it (Local or Custom URL). This enables Ollama offline and full pytest-based sandbox verification, and
-  gives the user full control over `CHROMA_PERSIST_DIR` and `FEEDBACK_LOG_PATH`.
+  extension at it (Local or Custom URL). This enables Ollama offline, full Jina + ChromaDB vector RAG, and full
+  pytest-based sandbox verification, and gives the user full control over `CHROMA_PERSIST_DIR` and
+  `FEEDBACK_LOG_PATH`.
 
 The extension package stays small, uses strict MV3 CSP with no remote code, and sends provider keys only to the backend
 endpoint the user configured. The popup's connection status card always explains whether it reached the Hosted API,

@@ -5,8 +5,22 @@ from pathlib import Path
 
 from rag_engine import chunk_code
 from tree_sitter import Parser
-from tree_sitter_language_pack import Error as TreeSitterPackError
-from tree_sitter_language_pack import get_language
+
+try:
+    from tree_sitter_language_pack import Error as TreeSitterPackError
+    from tree_sitter_language_pack import get_language
+
+    TREE_SITTER_AVAILABLE = True
+except (ImportError, OSError):  # pragma: no cover - depends on host DLL policy
+    TREE_SITTER_AVAILABLE = False
+
+    class TreeSitterPackError(RuntimeError):
+        """Fallback error type when tree_sitter_language_pack is unavailable."""
+
+    def get_language(language: str):
+        raise TreeSitterPackError(
+            "tree_sitter_language_pack is unavailable on this machine."
+        )
 
 logger = logging.getLogger("codera.code_indexer")
 

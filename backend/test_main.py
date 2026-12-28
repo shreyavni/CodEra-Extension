@@ -51,6 +51,16 @@ class ApiTests(unittest.TestCase):
         self.assertTrue(body["hosted"])
         self.assertEqual(body["verification"], "static")
         self.assertEqual(body["version"], "1.2.0")
+        self.assertEqual(body["rag"], "vector")
+
+    def test_health_reports_lexical_rag_in_lightweight_mode(self):
+        with patch.dict(
+            os.environ,
+            {"CODERA_HOSTED_MODE": "true", "CODERA_LIGHTWEIGHT_MODE": "true"},
+        ):
+            response = self.client.get("/health")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["rag"], "lexical")
 
     def test_review_requires_api_key_for_gemini_and_groq(self):
         with patch.dict(os.environ, {"GEMINI_API_KEY": "", "GROQ_API_KEY": ""}):

@@ -158,7 +158,8 @@ def main(argv: list[str] | None = None) -> int:
     if not token:
         print(
             "Missing HF_TOKEN. Create a write token at https://huggingface.co/settings/tokens "
-            "and set it in your environment or in the repo-root .env file (HF_TOKEN=hf_...).",
+            "and set it in your environment or in the repo-root .env file (HF_TOKEN=hf_...).\n"
+            "For a free no-card deployment, apply render.yaml in Render instead (see README.md).",
             file=sys.stderr,
         )
         return 1
@@ -173,9 +174,11 @@ def main(argv: list[str] | None = None) -> int:
                 "Hugging Face PRO subscription (Static Spaces are still free, but cannot run "
                 "this FastAPI backend).\n"
                 "Options:\n"
-                "  1. Subscribe to Hugging Face PRO, then rerun this command.\n"
-                "  2. Deploy the same Dockerfile to another container host (for example "
-                "Google Cloud Run; see README.md -> Deploying the hosted backend).\n"
+                "  1. Use the free Render Blueprint (render.yaml) - no credit card or paid plan:\n"
+                "     see README.md -> Deploying the hosted backend -> Render.\n"
+                "  2. Subscribe to Hugging Face PRO, then rerun this command.\n"
+                "  3. Deploy the same Dockerfile to another container host (for example "
+                "Google Cloud Run, which requires a billing account).\n"
                 "Your token itself is valid; this is an account billing/hardware restriction.",
                 file=sys.stderr,
             )

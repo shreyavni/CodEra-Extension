@@ -6,7 +6,7 @@ It is **free and bring-your-own-key (BYOK)**: use the hosted HTTPS API with your
 
 **Website & download:** [`docs/index.html`](docs/index.html) (GitHub Pages-ready landing page with a direct **Download extension** button) · live URL after enabling Pages: <https://shreyavni.github.io/CodEra-Extension/>
 
-> **Hosted API URL:** the extension defaults to `https://shreyavni-codera-backend.hf.space` (a Hugging Face Docker Space placeholder). Deploy the included `Dockerfile` there, or point the extension at your own HTTPS instance via **Custom URL** in the popup — see [Deploying the hosted backend](#deploying-the-hosted-backend).
+> **Hosted API URL:** the extension defaults to `https://shreyavni-codera-backend.onrender.com`, a **Render free web service** defined by [`render.yaml`](render.yaml) (no credit card or paid plan). Render free services sleep after 15 minutes idle and take about a minute to wake, so the first request may be slower. Deploy the blueprint to bring the URL online, or point the extension at your own HTTPS instance via **Custom URL** in the popup — see [Deploying the hosted backend](#deploying-the-hosted-backend).
 
 ---
 
@@ -17,7 +17,8 @@ Chrome extension (MV3)  ──HTTPS + X-Codera-Client-Id──▶  CodEra backen
   popup settings                                            FastAPI: /health /review /feedback
   GitHub PR panel                                           │
   Accept/Reject feedback                                    ├─ GitHub: fetch PR + repo snapshot
-                                                            ├─ Tree-sitter → Jina embeddings → ChromaDB
+                                                            ├─ Repo snapshot → lexical keyword retrieval (free hosted)
+                                                            ├─   or Tree-sitter AST → Jina embeddings → ChromaDB (full/self-hosted)
                                                             ├─ Static scanners (secrets + Ruff)
                                                             ├─ LangGraph: Hunter → Verifier → Patch Generator
                                                             ├─ Fix verification:
@@ -30,12 +31,15 @@ Chrome extension (MV3)  ──HTTPS + X-Codera-Client-Id──▶  CodEra backen
 flowchart LR
     A[GitHub PR] --> B[Fetch PR diff + repo snapshot]
     B --> C[Tree-sitter AST chunks]
-    C --> D[(ChromaDB index\nJina code embeddings, ONNX)]
+    C --> D[(Full/self-hosted:\nChromaDB + Jina ONNX)]
+    B --> R[Free hosted tier:\nlexical keyword retrieval]
     B --> E[Local scanners: secrets + Ruff S/B/F]
     D --> F[Agent 1: Security & Bug Hunter]
+    R --> F
     E --> F
     F --> G[Agent 2: Context Verifier]
     D --> G
+    R --> G
     G --> H[Agent 3: Patch Generator]
     H --> I{Verify fix}
     I -->|hosted: py_compile + ruff diff + syntax| J[Review result]
@@ -50,7 +54,7 @@ flowchart LR
 
 | Step | What is implemented |
 | --- | --- |
-| **1. Codebase Indexing** | Tree-sitter extracts functions, classes, imports and call dependencies from 25 file extensions (18 languages). Chunks are embedded with `jina-embeddings-v2-base-code` (quantized ONNX, runs on CPU) and stored in **ChromaDB**. Indexing is **incremental** (content hashes skip unchanged chunks) and bounded for low-RAM machines. Hosted containers use `/tmp/chroma`. |
+| **1. Codebase Indexing** | Full/self-hosted mode uses Tree-sitter to extract functions, classes, imports and call dependencies from 25 file extensions (18 languages), embeds chunks with `jina-embeddings-v2-base-code` (quantized ONNX, runs on CPU), and stores them in **ChromaDB** (incremental via content hashes, bounded for low-RAM machines; `/tmp/chroma` in Docker). The **free hosted Render tier** sets `CODERA_LIGHTWEIGHT_MODE=true` and skips ONNX/Jina/ChromaDB entirely, using the lexical keyword-overlap repository retrieval fallback so it fits in 512 MB RAM. `/health` reports `"rag": "lexical"` for the free tier and `"vector"` for the full build. |
 | **2. Multi-Agent Pipeline (LangGraph)** | `Hunter -> Context Verifier -> Patch Generator`, with structured JSON output, retries/fallback models, diff line validation, prompt-injection guard, deterministic scanner hints, and a one-line fix generator. Supports **Gemini and Groq** with user-supplied keys; **Ollama** is supported only in local/self-hosted mode. |
 | **3. Fix Verification** | Applies each suggested fix in an isolated temp workspace. **Hosted mode** runs static checks only: `py_compile`, Ruff (`ruff` only fails on **newly introduced** issues), and Tree-sitter or Node syntax checks for non-Python files. **Self-hosted mode** additionally runs `pytest` in a reusable venv. Failed fixes go back to Agent 3 (max 2 retries); unverifiable fixes are **withheld**. |
 | **4. Closed-Loop DPO** | Browser extension records Accept/Reject decisions. Feedback is stored per anonymous installation ID (`X-Codera-Client-Id`). Export downloads `codera-dpo-dataset.jsonl` with `prompt`/`chosen`/`rejected` pairs. `backend/train_dpo.py` fine-tunes Qwen2.5-Coder with Unsloth on Colab free T4. `evaluation/dpo_comparison.py` plots baseline vs fine-tuned preference accuracy. |
@@ -62,7 +66,7 @@ flowchart LR
 ```text
 backend/
   main.py              FastAPI server (/review, /feedback, /health), hosted safety limits
-  runtime_config.py    CODERA_HOSTED_MODE switch
+  runtime_config.py    CODERA_HOSTED_MODE / CODERA_LIGHTWEIGHT_MODE switches
   cli.py               CLI runner (great for GitHub Actions)
   agents.py            LangGraph 3-agent pipeline, prompts, diff line guards, summary
   llm_client.py        Unified structured-JSON LLM client: Gemini / Groq / Ollama
@@ -75,7 +79,8 @@ backend/
   github_client.py     PR fetch (zipball snapshot), inline review posting, summary fallback
   feedback.py          Per-installation feedback store, stats, DPO dataset export
   train_dpo.py         Unsloth DPO training script (GPU-only deps imported lazily)
-  requirements.txt     Backend dependencies
+  requirements.txt     Full backend dependencies (vector RAG: ChromaDB + ONNX + Jina)
+  requirements-hosted.txt Minimal free-tier hosted dependencies (no ChromaDB/ONNX)
   requirements-dpo.txt DPO/Colab dependencies
   test_*.py            Unit tests (API, sandbox, feedback, extension, packaging, site)
 evaluation/
@@ -100,7 +105,8 @@ docs/
   privacy.html         Standalone privacy policy page (GitHub Pages ready)
   CHROME_WEB_STORE.md  Complete store listing, permission justifications, test plan, checklist
   store/               Store screenshots (1280x800) and promo tile (440x280)
-Dockerfile              Hosted backend image (python:3.12-slim, port ${PORT:-7860})
+Dockerfile              Full hosted backend image (python:3.12-slim, port ${PORT:-7860})
+render.yaml             Render free web service Blueprint ($0, no credit card, lightweight mode)
 .dockerignore
 .env.example            Local + hosted environment template (copy to .env; never commit .env)
 .github/workflows/      CI tests/lint/extension packaging + optional automated PR review workflow
@@ -118,7 +124,7 @@ Dockerfile              Hosted backend image (python:3.12-slim, port ${PORT:-786
      - Gemini free key: <https://aistudio.google.com/app/apikey>
      - Groq free key: <https://console.groq.com/keys>
    - Optionally add a GitHub token (needed for private repos or posting comments) and enable **Post comments to GitHub**.
-4. Open any GitHub pull request and click **Review PR** in the bottom-right corner.
+4. Open any GitHub pull request and click **Review PR** in the bottom-right corner. The first request after 15 minutes of inactivity wakes the free hosted API (about a minute); the popup shows a "waking free hosted API if asleep" status and the extension waits for it.
 5. Open the popup's **Feedback / DPO** tab to see your own accepted/rejected totals, recent decisions, each finding's exact DPO preference pair, and buttons to **change**, **clear**, **refresh**, or **export**.
 
 The review panel is isolated in a Shadow DOM, follows GitHub's dark/light theme, and shows severity, confidence, filters, the summary, verification badges, copyable verified fixes (unverified fixes are withheld), and **Accept / Reject (false positive or bad fix)** buttons that sync to your per-installation feedback on the backend. Accept prefers the suggested fix in DPO; Reject prefers the original code. Rejecting a verified fix with high confidence (80%+) asks for confirmation first. Decisions are stored once per finding, so changing Accept ↔ Reject or clearing a decision updates both the backend and the open review panel. The panel keeps the last 8 reviews cached per PR so you can reopen a review without paying for the same LLM call twice.
@@ -157,7 +163,9 @@ cd backend
 .\venv312\Scripts\python.exe -m uvicorn main:app --host 127.0.0.1 --port 8000
 ```
 
-Health check: `http://127.0.0.1:8000/health` returns `"hosted": false`, `"verification": "sandbox"`, and providers `gemini`, `groq`, `ollama`.
+Health check: `http://127.0.0.1:8000/health` returns `"hosted": false`, `"verification": "sandbox"`, `"rag": "vector"`, and providers `gemini`, `groq`, `ollama`.
+
+To run the same lightweight mode used by the free Render tier locally, install `backend/requirements-hosted.txt` instead of `requirements.txt` and set `CODERA_HOSTED_MODE=true` and `CODERA_LIGHTWEIGHT_MODE=true`; this skips ChromaDB/ONNX and uses lexical repository retrieval.
 
 Then in the extension popup choose **Backend → Local** (`http://127.0.0.1:8000`). Local mode keeps the older fallback behavior: if the request omits `api_key`, the local server may use `GEMINI_API_KEY` / `GROQ_API_KEY` from `.env`, and `/feedback` defaults to the `"local"` client when no client header is sent.
 
@@ -177,9 +185,27 @@ The image enables hosted mode by default (`CODERA_HOSTED_MODE=true`, static-only
 
 ## Deploying the hosted backend
 
-The root [`Dockerfile`](Dockerfile) is ready for any container host that injects `PORT` (defaults to `7860`). It runs `uvicorn main:app --host 0.0.0.0 --port ${PORT:-7860}` from `/app/backend` as a single process. Hugging Face currently requires a **PRO subscription** to create Docker Spaces on CPU hardware (a free account gets HTTP 402 `Payment Required` when creating one; Static Spaces are free but cannot run FastAPI). For a free container tier, see **Google Cloud Run** below.
+The repository supports three hosted deployment options. **Render** is the recommended one because its free web service requires **no credit card, no PRO subscription, and no billing account**. The root [`Dockerfile`](Dockerfile) (full RAG) works on any container host that injects `PORT` (defaults to `7860`); Render's Blueprint uses the lighter native Python runtime instead.
 
-### Hugging Face Docker Space (requires PRO for Docker Spaces)
+### Render (recommended — genuinely free, no credit card)
+
+The root [`render.yaml`](render.yaml) Blueprint creates a **free** Render web service named `shreyavni-codera-backend` at `https://shreyavni-codera-backend.onrender.com` (the extension's default hosted URL). It runs `uvicorn` on Render's native Python 3.12 runtime and installs the minimal [`backend/requirements-hosted.txt`](backend/requirements-hosted.txt) (no ChromaDB, ONNX, or embedding model).
+
+1. Create a free Render account at <https://dashboard.render.com/register> using GitHub sign-in. **Do not add a payment method** — the free plan needs none.
+2. In the Render Dashboard choose **New → Blueprint**, connect the `shreyavni/CodEra-Extension` repository, and apply `render.yaml`. Render creates the free web service and deploys it automatically. If you prefer manual setup, choose **New → Web Service** with:
+   - Runtime: **Python 3.12** (`PYTHON_VERSION=3.12.8`)
+   - Build command: `pip install -r backend/requirements-hosted.txt`
+   - Start command: `uvicorn main:app --app-dir backend --host 0.0.0.0 --port $PORT`
+   - Plan: **Free**
+   - Health check path: `/health`
+   - Environment variables: `CODERA_HOSTED_MODE=true`, `CODERA_LIGHTWEIGHT_MODE=true`, `CODERA_ALLOWED_ORIGINS=*`, `CODERA_MAX_CONCURRENT_REVIEWS=1`, `CODERA_MAX_ARCHIVE_MB=10`, `CODERA_MAX_REQUEST_BYTES=1000000`, `CODERA_RATE_LIMIT_REVIEWS=10`, `CODERA_RATE_LIMIT_FEEDBACK=60`, `CODERA_RATE_LIMIT_WINDOW_SECONDS=300`, `CHROMA_PERSIST_DIR=/tmp/chroma`, `FEEDBACK_LOG_PATH=/tmp/feedback/preferences.jsonl`, `HF_HOME=/tmp/hf`, `ANONYMIZED_TELEMETRY=false`, `DEBUG=false`. Leave all provider keys empty; users bring their own.
+   - Service name: `shreyavni-codera-backend` (this determines the `onrender.com` URL the extension expects).
+3. Open `https://shreyavni-codera-backend.onrender.com/health` and confirm `"hosted": true`, `"verification": "static"`, `"rag": "lexical"`, and providers `["gemini", "groq"]`. The first load after deploying or waking can take about a minute.
+4. If Render assigns a different URL (for example, the service name was already taken), update `DEFAULT_HOSTED_API_BASE` in `extension/shared.js`, the matching `host_permissions` entry in `extension/manifest.json`, the `/docs` link in `extension/popup.html`, the docs/site URLs, and rebuild the zip with `scripts/package_extension.py` (tests enforce consistency).
+
+**Render free-plan notes (verified against Render docs):** 512 MB RAM / 0.1 CPU; spins down after 15 minutes without inbound traffic and takes about one minute to wake (the extension waits up to 75 seconds and keeps the MV3 worker alive during wake-up); 750 instance hours per calendar month; ephemeral filesystem, so `/tmp` feedback and RAG data reset on spin-down/restart/redeploy; 5 GB/month included outbound bandwidth. If you add no payment method and exceed a monthly limit, Render suspends the free service until the limit resets instead of billing you. The free tier uses **lightweight lexical repository retrieval** instead of Jina ONNX embeddings + ChromaDB so it fits in 512 MB; full RAG remains available on local/self-hosted or larger containers. Hosted verification is static-only (no repository code execution), and the `JSONL` feedback log is ephemeral.
+
+### Hugging Face Docker Space (optional — requires PRO for Docker Spaces)
 
 1. Create a Hugging Face account, a **Write** token at <https://huggingface.co/settings/tokens>, and make sure the account has an active PRO subscription if you want a Docker Space.
 2. Put `HF_TOKEN=hf_...` in the repo-root `.env` (loaded by the script) or set `$env:HF_TOKEN`, then deploy with the helper script. It creates/updates the Docker Space, stages only the backend runtime files, and writes the required HF `README.md` front matter with `app_port: 7860`:
@@ -190,15 +216,15 @@ The root [`Dockerfile`](Dockerfile) is ready for any container host that injects
    $env:HF_TOKEN = "hf_..."   # never commit this
    backend\venv312\Scripts\python.exe scripts\deploy_hf_space.py --repo-id shreyavni/codera-backend --wait 600
    ```
-   Or preview the staged files first with `--dry-run`. The Space builds the root `Dockerfile` automatically. If the script prints HTTP 402, the token is valid but the account lacks the PRO/Docker Space entitlement - use a PRO account or deploy the same Dockerfile elsewhere.
-   If you used a different Space URL, update `DEFAULT_HOSTED_API_BASE` in `extension/shared.js`, and the matching `host_permissions` + `/docs` link in `extension/manifest.json` and `extension/popup.html` (the tests enforce they stay consistent).
+   Or preview the staged files first with `--dry-run`. The Space builds the root `Dockerfile` automatically. If the script prints HTTP 402, the token is valid but the account lacks the PRO/Docker Space entitlement - use a PRO account or deploy the same Dockerfile elsewhere (such as Render or Cloud Run).
+   The extension defaults to the Render URL; if you use a Hugging Face Space instead, update `DEFAULT_HOSTED_API_BASE` in `extension/shared.js`, and the matching `host_permissions` + `/docs` link in `extension/manifest.json` and `extension/popup.html` (the tests enforce they stay consistent).
    Manual alternative: create a **Docker / Blank** Space, then upload `Dockerfile`, `.dockerignore`, and only the runtime files in `backend/` plus a `README.md` whose YAML front matter includes `sdk: docker` and `app_port: 7860`. Do not push the whole repo into the Space, because the root `README.md` is not a Space config and `docs/`/`extension/` are not needed.
 3. Optional Space variables/secret settings (leave provider keys **empty** — users bring their own):
    - `CODERA_HOSTED_MODE=true` (already set in the image)
    - `CODERA_ALLOWED_ORIGINS=*` (or restrict to your extension origins; credentials are never accepted)
    - `CODERA_MAX_CONCURRENT_REVIEWS=3`, `CODERA_RATE_LIMIT_REVIEWS=20`, `CODERA_RATE_LIMIT_FEEDBACK=120`, `CODERA_RATE_LIMIT_WINDOW_SECONDS=300`, `CODERA_MAX_REQUEST_BYTES=1000000`, `CODERA_MAX_ARCHIVE_MB=15`
    - `DEBUG=false`
-4. Open `https://<owner>-codera-backend.hf.space/health` and confirm `"hosted": true`, `"verification": "static"`, and providers `["gemini", "groq"]`.
+4. Open `https://<owner>-codera-backend.hf.space/health` and confirm `"hosted": true`, `"verification": "static"`, `"rag": "vector"` (the Dockerfile uses full RAG), and providers `["gemini", "groq"]`.
 5. Rebuild/publish the extension zip with `scripts/package_extension.py` and verify a review end-to-end from the unpacked extension.
 
 Notes for Spaces: Spaces can sleep after inactivity, so the first request may take several seconds to wake; the popup explains this in its connection error. Container filesystem writes (`/tmp/chroma`, `/tmp/feedback/preferences.jsonl`) are ephemeral and can reset on restart/redeploy. Only static verification runs in hosted mode, so no repository code is executed.
@@ -216,7 +242,7 @@ gcloud run deploy codera-backend \
   --set-env-vars CODERA_HOSTED_MODE=true,CODERA_ALLOWED_ORIGINS=*,DEBUG=false,CHROMA_PERSIST_DIR=/tmp/chroma,FEEDBACK_LOG_PATH=/tmp/feedback/preferences.jsonl
 ```
 
-Cloud Run has a free monthly usage tier (requires a Google Cloud billing account), supports the root `Dockerfile` via `--source .`, and serves HTTPS. Then either update `DEFAULT_HOSTED_API_BASE` in `extension/shared.js`/`extension/manifest.json`/`extension/popup.html` to your `https://<service>-<hash>.<region>.run.app` URL or use **Backend → Custom URL** in the popup (the extension requests optional host permission for custom URLs). Keep `--max-instances=1` so the in-memory rate limiter/concurrency cap covers the whole service; feedback stored on `/tmp` is per-instance/ephemeral unless you mount storage.
+Cloud Run has a free monthly usage tier (it **requires a Google Cloud billing account**, so it is not a no-card option), supports the root `Dockerfile` via `--source .`, and serves HTTPS. Then either update `DEFAULT_HOSTED_API_BASE` in `extension/shared.js`/`extension/manifest.json`/`extension/popup.html` to your `https://<service>-<hash>.<region>.run.app` URL or use **Backend → Custom URL** in the popup (the extension requests optional host permission for custom URLs). Keep `--max-instances=1` so the in-memory rate limiter/concurrency cap covers the whole service; feedback stored on `/tmp` is per-instance/ephemeral unless you mount storage.
 
 ### Hosted safety model
 
@@ -228,7 +254,8 @@ When `CODERA_HOSTED_MODE=true`:
 - **Input limits:** PR URLs must match `https://github.com/<owner>/<repo>/pull/<number>`; request fields have length limits; request bodies over `CODERA_MAX_REQUEST_BYTES` return HTTP 413.
 - **Abuse limits:** sliding-window rate limits for reviews and feedback return HTTP 429 with `Retry-After`; hosted mode enforces them per client **and per source IP**, uses a smaller 15 MB zipball cap, and a concurrency semaphore caps simultaneous reviews.
 - **No secrets persisted or logged:** provider keys and GitHub tokens are only passed in memory to the request; never written to feedback rows, Chroma, or logs. Keep `.env` empty of provider keys in hosted mode and never commit `.env`.
-- `/health` reports `hosted: true`, `providers: ["gemini", "groq"]`, and `verification: "static"`.
+- **Lightweight free tier:** `CODERA_LIGHTWEIGHT_MODE=true` skips ONNX/Jina embeddings and ChromaDB (they are lazily imported only when vector RAG runs), using lexical repository retrieval so the service fits in Render's 512 MB free instance. This is disclosed on the website, privacy policy, README, and in `/health` (`"rag": "lexical"` vs `"vector"`).
+- `/health` reports `hosted: true`, `providers: ["gemini", "groq"]`, `verification: "static"`, and `rag` (`"lexical"` on the free Render tier, `"vector"` otherwise).
 
 ---
 
@@ -298,12 +325,12 @@ Tests cover the API (local + hosted mode: client ID enforcement, Ollama rejectio
 
 ## API
 
-Base URL: hosted `https://shreyavni-codera-backend.hf.space` (or your deployment); local `http://127.0.0.1:8000`.
+Base URL: hosted `https://shreyavni-codera-backend.onrender.com` (Render free blueprint; or your own deployment); local `http://127.0.0.1:8000`.
 
 | Method | Path | Description |
 | --- | --- | --- |
 | `GET` | `/` | Redirects to interactive API docs (`/docs`) |
-| `GET` | `/health` | Status, version, `hosted` flag, providers (`gemini`/`groq` hosted; plus `ollama` local), and `verification` (`"static"` hosted / `"sandbox"` local) |
+| `GET` | `/health` | Status, version, `hosted` flag, providers (`gemini`/`groq` hosted; plus `ollama` local), `verification` (`"static"` hosted / `"sandbox"` local), and `rag` (`"lexical"` lightweight hosted / `"vector"` full mode) |
 | `POST` | `/review` | Run the full pipeline. Body: `pr_url` (must be a GitHub PR URL), `provider` (`gemini`/`groq`; `ollama` local only), `api_key` (required for Gemini/Groq in hosted mode; legacy `gemini_api_key` accepted), `model`, `github_token`, `post_to_github`, `include_style_tips`. Returns comments (each with `verification_mode`: `"static"` or `"sandbox"`), summary, post status, indexed file count, provider/model, `verification`, and `duration_ms`. Fails fast with HTTP 400 if `post_to_github` is true without `github_token`; provider failures return HTTP 502 with a clean, secret-redacted message. |
 | `POST` | `/feedback` | Upsert an `accepted`/`rejected` verdict for one finding (`pr_url`, `filename`, `line`, `comment`, `category`), scoped to the `X-Codera-Client-Id` header (`"local"` default in local mode). Changing a decision replaces the earlier row for that finding. |
 | `GET` | `/feedback` | Deduplicated stats plus recent decisions (`?limit=20`), scoped to the client, each with its exact `dpo_pair` (`chosen`/`rejected`) when usable. |
@@ -322,6 +349,7 @@ Errors: `400` validation/BYOK errors, `413` request too large, `429` rate/concur
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `CODERA_HOSTED_MODE` | `false` (Dockerfile sets `true`) | Enables hosted safety rules: required client ID, static-only verification, no env-key fallback, Ollama rejected |
+| `CODERA_LIGHTWEIGHT_MODE` | `false` (Render Blueprint sets `true`) | Skips ChromaDB/ONNX/Jina and uses lexical repo retrieval so the backend fits in 512 MB free instances |
 | `GEMINI_API_KEY` / `GROQ_API_KEY` | empty | Optional **local-mode** server-side default keys; ignored in hosted mode (leave empty for hosted) |
 | `OLLAMA_BASE_URL` | `http://127.0.0.1:11434` | Local Ollama endpoint (local mode only) |
 | `GITHUB_TOKEN` | empty | CLI/workflow token for private repos and posting reviews |
@@ -337,7 +365,7 @@ Errors: `400` validation/BYOK errors, `413` request too large, `429` rate/concur
 | `DEBUG` | `false` | Verbose logging (never logs secrets) |
 | `SANDBOX_TIMEOUT_SECONDS` | `180` | Per-command sandbox timeout (self-hosted test runs) |
 | `CODERA_MAX_INDEX_CHARS` | `1500000` | Cap on repo chars embedded per PR |
-| `CODERA_MAX_ARCHIVE_MB` | `30` local / `15` hosted (Dockerfile sets `15`) | Cap on GitHub zipball snapshot size |
+| `CODERA_MAX_ARCHIVE_MB` | `30` local / `15` hosted (Dockerfile sets `15`; Render Blueprint sets `10`) | Cap on GitHub zipball snapshot size |
 | `CODERA_MAX_REPO_CHARS` | `2500000` | Cap on extracted repo chars |
 | `LLM_RETRY_SLEEP` | `2` | Backoff base seconds for transient LLM errors |
 
@@ -378,8 +406,9 @@ Compares **Single Prompt**, **RAG Only**, and **Full CodEra (Multi-Agent + verif
 ## Notes and limitations
 
 - **Hosted verification is static-only.** The hosted service runs `py_compile`, Ruff diff, and syntax checks; it never executes repository tests. A self-hosted/local backend can additionally run `pytest` in an isolated temp workspace with a separate venv, which is not a full container/VM — do not run untrusted PRs with production secrets available in your environment.
-- **Hosted URL is a placeholder until you deploy.** `https://shreyavni-codera-backend.hf.space` must exist (create the Hugging Face Space with PRO, or deploy the same Dockerfile on Cloud Run/Render and update `DEFAULT_HOSTED_API_BASE`) or users must enter their own HTTPS backend via **Custom URL**. The extension files and website copy reference this same URL; update `extension/shared.js`, `extension/manifest.json`, `extension/popup.html`, README/docs/tests together if you choose a different hostname, then rebuild the ZIP.
-- **Hosted feedback is ephemeral and single-process.** Free container filesystems reset on restart/redeploy; rate limits and the concurrency cap are in-memory per process (set one instance or use external limits when scaling).
+- **The default hosted URL must be deployed once.** `https://shreyavni-codera-backend.onrender.com` goes live when you apply [`render.yaml`](render.yaml) on Render's free plan (no card); until then users must enter their own HTTPS backend via **Custom URL** or self-host. The extension files and website copy reference this same URL; if your deployment uses a different hostname, update `extension/shared.js`, `extension/manifest.json`, `extension/popup.html`, README/docs/site/tests together, then rebuild the ZIP.
+- **Free hosted tier sleeps and is lightweight.** Render free services spin down after 15 minutes of inactivity and wake in about a minute (the popup/extension waits and explains this); the free tier uses lexical repository retrieval instead of Jina/ChromaDB to fit 512 MB RAM, with `/health` reporting `"rag": "lexical"`.
+- **Hosted feedback is ephemeral and single-process.** Free container filesystems reset on spin-down/restart/redeploy; rate limits and the concurrency cap are in-memory per process (set one instance or use external limits when scaling).
 - **Ollama is local-only.** It is hidden in the popup unless the extension is in Local mode (or a localhost Custom URL) and is rejected by the hosted API. Self-hosters can still use Ollama fully offline.
 - Ollama and Groq model quality varies; Gemini 3.5 Flash is the strongest default on the free tier (with Gemini 3.5 Flash-Lite as automatic fallback). If Google retires a model for your API key, set a newer model in the popup's Model override field.
 - GitHub posting requires a token with `pull-requests: write`; public read-only reviews work without a token but hit anonymous rate limits.

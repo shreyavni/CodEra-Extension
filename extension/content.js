@@ -84,7 +84,7 @@
     });
   }
 
-  function sendBackgroundMessage(message, timeoutMs = 25000) {
+  function sendBackgroundMessage(message, timeoutMs = 90000) {
     return new Promise((resolve, reject) => {
       let settled = false;
       const timer = setTimeout(() => {

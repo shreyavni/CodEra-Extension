@@ -5,9 +5,9 @@ from typing import Any, Literal, TypedDict
 from langgraph.graph import END, START, StateGraph
 from llm_client import build_llm_client, call_structured
 from pydantic import BaseModel, Field
+from runtime_config import lightweight_mode
 from sandbox import verify_suggested_comments
 from static_analysis import collect_static_hints
-from vector_store import build_vector_rag_context
 
 logger = logging.getLogger("codera.agents")
 
@@ -162,6 +162,38 @@ def build_rag_context(changed_files: list[dict], repo_files: list[dict], max_cha
         total_len += len(snippet)
 
     return "\n".join(chunks) if chunks else "No additional repository context available."
+
+
+def build_vector_rag_context(
+    repo_name: str,
+    repo_files: list[dict],
+    changed_files: list[dict],
+    genai_client=None,
+    top_k: int = 8,
+    max_chars: int = 12000,
+) -> str:
+    """Lazy wrapper so lightweight/free-tier deployments never import ONNX/ChromaDB."""
+    from vector_store import build_vector_rag_context as _build_vector_rag_context
+
+    return _build_vector_rag_context(
+        repo_name,
+        repo_files,
+        changed_files,
+        genai_client,
+        top_k=top_k,
+        max_chars=max_chars,
+    )
+
+
+def _resolve_rag_context(
+    repo_name: str,
+    repo_files: list[dict],
+    changed_files: list[dict],
+    client: Any,
+) -> str:
+    if repo_name == "unknown" or lightweight_mode():
+        return build_rag_context(changed_files, repo_files)
+    return build_vector_rag_context(repo_name, repo_files, changed_files, client)
 
 
 def run_hunter_agent(
@@ -464,11 +496,7 @@ def run_full_review_pipeline(
         )
     diff_text = "\n\n".join(annotated_diffs)
 
-    rag_context = (
-        build_vector_rag_context(repo_name, repo_files, changed_files, client)
-        if repo_name != "unknown"
-        else build_rag_context(changed_files, repo_files)
-    )
+    rag_context = _resolve_rag_context(repo_name, repo_files, changed_files, client)
     static_hints = collect_static_hints(changed_files, valid_lines_by_file)
     if static_hints:
         rag_context = f"{rag_context}\n\n{static_hints}"

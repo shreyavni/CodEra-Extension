@@ -169,14 +169,14 @@
                                     </div>
                                     <div class="ctx-tags">
                                         <span>AST chunks</span>
-                                        <span>Jina embeddings</span>
-                                        <span>ChromaDB</span>
+                                        <span>Lexical hosted</span>
+                                        <span>Jina + Chroma</span>
                                     </div>
                                 </div>
                                 <div class="slide-foot">
                                     <span class="slide-kicker">03 · repo-wide context</span>
                                     <h3>Reads the repo, not just the diff</h3>
-                                    <p>Tree-sitter chunks and Jina code embeddings retrieve top context for every pull request.</p>
+                                    <p>Self-hosted mode uses Tree-sitter AST chunks with Jina code embeddings in ChromaDB. The free hosted tier uses lightweight lexical keyword retrieval to fit a 512 MB free instance.</p>
                                 </div>
                                 <span class="slide-arrow" aria-hidden="true">↗</span>
                             </article>
@@ -309,7 +309,7 @@
                 </div>
                 <div class="stat">
                     <strong>25 file types</strong>
-                    <span>AST-aware chunks with Jina code embeddings</span>
+                    <span>AST chunks + Jina self-hosted; lexical retrieval hosted</span>
                 </div>
                 <div class="stat">
                     <strong>BYOK</strong>
@@ -365,8 +365,9 @@
                         </svg>
                     </div>
                     <h3>Repo-aware context</h3>
-                    <p>Tree-sitter extracts functions, classes, imports, and calls. AST-aware Jina code embeddings and
-                        an incremental ChromaDB index give the agents relevant context from the whole repository.</p>
+                    <p>Self-hosted mode uses Tree-sitter AST chunks, Jina ONNX code embeddings, and an incremental
+                        ChromaDB index to surface relevant context from the whole repository. The free hosted tier
+                        uses lightweight lexical keyword retrieval so it fits a 512 MB free instance.</p>
                 </article>
 
                 <article class="feature-card span-2 reveal">
@@ -447,8 +448,8 @@
                 <div class="section-heading reveal">
                     <span class="eyebrow">How it works</span>
                     <h2>From pull request to verified fix in four steps</h2>
-                    <p>The extension is the friendly UI. The hosted CodEra API handles repository indexing,
-                        multi-agent review, and fix verification over HTTPS.</p>
+                    <p>The extension is the friendly UI. The free hosted CodEra API on Render handles repository
+                        retrieval, multi-agent review, and static fix verification over HTTPS.</p>
                 </div>
 
                 <div class="how-grid">
@@ -458,7 +459,7 @@
                             <div>
                                 <h3>Download &amp; load the extension</h3>
                                 <p>Download the zip, unzip it, and load the folder as an unpacked extension in
-                                    Chrome. No Python install, no server, and no account.</p>
+                                    Chrome. No Python install, no local server, and no account.</p>
                             </div>
                         </li>
                         <li class="step">
@@ -477,7 +478,8 @@
                                 <h3>Review any GitHub PR</h3>
                                 <p>Click <strong>Review PR</strong> in the bottom-right corner. The hosted API fetches
                                     the PR and repository snapshot, retrieves relevant context, runs the agents, and
-                                    verifies each fix before showing it.</p>
+                                    verifies each fix before showing it. After 15 minutes idle the free Render API
+                                    sleeps; the first request can take about a minute to wake it.</p>
                             </div>
                         </li>
                         <li class="step">
@@ -505,17 +507,17 @@
                                 <span>Copy</span>
                             </button>
                         </div>
-                        <div class="terminal-body"><code id="setupCommand"><span class="t-comment"># no local server needed — the extension calls the hosted HTTPS API</span>
-<span class="t-prompt">POST</span> <span class="t-path">https://shreyavni-codera-backend.hf.space/review</span>
+                        <div class="terminal-body"><code id="setupCommand"><span class="t-comment"># no local server needed — the extension calls the free hosted HTTPS API</span>
+<span class="t-prompt">POST</span> <span class="t-path">https://shreyavni-codera-backend.onrender.com/review</span>
 <span class="t-cmd">X-Codera-Client-Id: &lt;anonymous-install-id&gt;</span>
 <span class="t-cmd">{ "pr_url": "https://github.com/owner/repo/pull/123",</span>
 <span class="t-cmd">  "provider": "gemini", "api_key": "&lt;your-key&gt;" }</span>
 
 <span class="t-ok">200 OK</span>  comments · summary · verified fixes · duration_ms</code></div>
                         <div class="terminal-foot">
-                            <span class="terminal-chip">Hosted HTTPS API</span>
+                            <span class="terminal-chip">Render free HTTPS tier</span>
                             <span class="terminal-chip">BYOK key per request</span>
-                            <span class="terminal-chip">Static checks in hosted mode</span>
+                            <span class="terminal-chip">Static checks only in hosted mode</span>
                         </div>
                     </div>
                 </div>
@@ -639,20 +641,24 @@
                     <summary>Is CodEra really free?</summary>
                     <p class="faq-answer">Yes. CodEra is free to use, fork, and modify under the CodEra
                         Non-Commercial License — you may not sell it or claim it as your own work, and you must keep
-                        attribution to the original project. It works with Google Gemini's free tier and Groq's free
-                        tier — no paid infrastructure or CodEra subscription is required. You only pay if you choose a
-                        paid AI provider tier on your own. Self-hosters can also use Ollama.</p>
+                        attribution to the original project. The default hosted backend runs on Render's free web
+                        tier (no credit card or paid Render plan), and it works with Google Gemini's free tier and
+                        Groq's free tier — no paid infrastructure or CodEra subscription is required. Render sleeps
+                        the free service after 15 minutes idle, so the first request may take about a minute to wake.
+                        You only pay if you choose a paid AI provider tier on your own. Self-hosters can also use
+                        Ollama.</p>
                 </details>
                 <details class="faq-item">
                     <summary>Where does my code go?</summary>
                     <p class="faq-answer">When you run a review, the extension sends the PR URL, your settings, and
-                        your provider key over HTTPS to the hosted CodEra API. That API fetches the PR and repository
-                        snapshot from GitHub, indexes the code in an ephemeral server workspace, and sends review
-                        prompts only to the AI provider you select (Gemini or Groq). Your API key is used in memory for
-                        that request and is not written to disk. Accept/Reject feedback is stored on the backend under
-                        a random per-installation ID so your Feedback / DPO tab stays separate. No accounts, no
-                        analytics, no telemetry. You can also self-host the included Docker backend or run it locally
-                        with Ollama.</p>
+                        your provider key over HTTPS to the hosted CodEra API on Render. That API fetches the PR and
+                        repository snapshot from GitHub, retrieves relevant context in an ephemeral server workspace
+                        (lightweight lexical retrieval on the free tier; Jina embeddings + ChromaDB when self-hosted),
+                        and sends review prompts only to the AI provider you select (Gemini or Groq). Your API key is
+                        used in memory for that request and is not written to disk. Accept/Reject feedback is stored
+                        on the backend under a random per-installation ID so your Feedback / DPO tab stays separate;
+                        hosted storage is ephemeral. No accounts, no analytics, no telemetry. You can also self-host
+                        the included Docker backend or run it locally with Ollama.</p>
                 </details>
                 <details class="faq-item">
                     <summary>Is my API key stored on the server?</summary>
@@ -689,6 +695,13 @@
                         GitHub.” Only verified fixes are posted inline, with an automatic summary-review
                         fallback if GitHub rejects inline comments. Posting is off by default and requires your own
                         GitHub token.</p>
+                </details>
+                <details class="faq-item">
+                    <summary>Why is the first review slower after a break?</summary>
+                    <p class="faq-answer">The default hosted API runs on Render's free web tier, which spins down after
+                        15 minutes without traffic. The next request wakes it in about a minute; the popup shows a
+                        "waking free hosted API" status and the extension waits automatically. After that, reviews run
+                        at normal speed. Self-hosted or paid deployments can avoid the sleep.</p>
                 </details>
             </div>
         </section>

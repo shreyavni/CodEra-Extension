@@ -63,6 +63,32 @@ class ExtensionPackageTests(unittest.TestCase):
         self.assertIn(f"{hosted_url}/docs", popup_html)
         self.assertIn(f'v{manifest["version"]}', popup_html)
 
+    def test_render_blueprint_is_free_lightweight_and_matches_hosted_url(self):
+        render_yaml = (REPO_ROOT / "render.yaml").read_text(encoding="utf-8")
+        hosted_js = (EXTENSION_DIR / "shared.js").read_text(encoding="utf-8")
+        requirements = (REPO_ROOT / "backend" / "requirements-hosted.txt").read_text(
+            encoding="utf-8"
+        )
+        hosted_url = re.search(r'DEFAULT_HOSTED_API_BASE\s*=\s*"([^"]+)"', hosted_js).group(1)
+        service_name = re.search(r"^\s*name:\s*(\S+)\s*$", render_yaml, re.MULTILINE).group(1)
+        self.assertEqual(hosted_url, f"https://{service_name}.onrender.com")
+        for expected in (
+            "plan: free",
+            "runtime: python",
+            "CODERA_HOSTED_MODE",
+            "CODERA_LIGHTWEIGHT_MODE",
+            "backend/requirements-hosted.txt",
+            "healthCheckPath: /health",
+        ):
+            self.assertIn(expected, render_yaml)
+        requirement_lines = [
+            line.strip().lower()
+            for line in requirements.splitlines()
+            if line.strip() and not line.strip().startswith("#")
+        ]
+        for banned in ("chromadb", "onnxruntime", "jina"):
+            self.assertFalse(any(banned in line for line in requirement_lines))
+
     def test_manifest_referenced_files_exist(self):
         manifest = package_extension.load_manifest()
         refs = package_extension._referenced_files(manifest)
@@ -213,6 +239,9 @@ class ExtensionPackageTests(unittest.TestCase):
             self.assertNotIn(stale, index_html)
         self.assertNotIn("no developer-operated servers", privacy_html)
         self.assertIn("hosted", privacy_html.lower())
+        self.assertNotIn("hf.space", index_html)
+        self.assertIn("Render", index_html)
+        self.assertNotIn("hf.space", privacy_html)
 
     def test_publish_site_download_removes_stale_versions(self):
         with tempfile.TemporaryDirectory() as temp_dir:
