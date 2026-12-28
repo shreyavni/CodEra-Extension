@@ -1,0 +1,35 @@
+name: CodEra AI PR Review
+
+# Runs on pull_request (NOT pull_request_target) so repository secrets are not exposed to fork PRs.
+# Sandbox verification executes PR tests, so only enable this for repositories where PR authors are trusted.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    env:
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: python -m pip install -r backend/requirements.txt
+
+      - name: Run CodEra review
+        if: ${{ env.GEMINI_API_KEY != '' }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python backend/cli.py "${{ github.event.pull_request.html_url }}" \
+            --provider gemini --post

@@ -1,60 +1,195 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 
 <head>
     <meta charset="utf-8" />
-    <style>
-        body {
-            width: 280px;
-            font-family: system-ui, sans-serif;
-            padding: 12px;
-        }
-
-        input[type="password"],
-        input[type="text"] {
-            width: 100%;
-            box-sizing: border-box;
-            margin: 4px 0 10px;
-            padding: 6px;
-        }
-
-        label {
-            font-size: 12px;
-            font-weight: 600;
-        }
-
-        button {
-            width: 100%;
-            padding: 8px;
-            background: #238636;
-            color: #fff;
-            border: none;
-            border-radius: 6px;
-            cursor: pointer;
-        }
-
-        #status {
-            font-size: 12px;
-            margin-top: 8px;
-            color: #238636;
-        }
-    </style>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>CodEra — PR Review Settings</title>
+    <link rel="stylesheet" href="popup.css" />
 </head>
 
 <body>
-    <h3 style="margin-top:0;">PR Review Settings</h3>
-    <label for="geminiKey">Gemini API Key (required)</label>
-    <input id="geminiKey" type="password" placeholder="AIza..." />
+    <main class="app">
+        <header class="app-header">
+            <div class="brand">
+                <img src="icons/icon48.png" width="36" height="36" alt="" class="brand-logo" />
+                <div>
+                    <h1>CodEra</h1>
+                    <p>AI PR Review Agent</p>
+                </div>
+            </div>
+            <span class="version-badge">v1.1.0</span>
+        </header>
 
-    <label for="githubToken">GitHub Token (optional, for private repos / posting)</label>
-    <input id="githubToken" type="password" placeholder="ghp_..." />
+        <section class="status-card" id="backendCard" aria-live="polite">
+            <div class="status-main">
+                <span class="status-dot" id="backendDot" aria-hidden="true"></span>
+                <div class="status-text">
+                    <strong id="backendTitle">Checking backend…</strong>
+                    <span id="backendSub">http://127.0.0.1:8000</span>
+                </div>
+            </div>
+            <button type="button" class="status-refresh" id="refreshHealth" title="Recheck backend connection"
+                aria-label="Recheck backend connection">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"
+                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M20 11a8 8 0 1 0-2.3 5.7" />
+                    <path d="M20 5v6h-6" />
+                </svg>
+            </button>
+        </section>
+        <div class="backend-hint" id="backendHint" hidden>
+            Start the backend from the repo root:
+            <code>cd backend</code>
+            <code>.\venv312\Scripts\python.exe -m uvicorn main:app --host 127.0.0.1 --port 8000</code>
+        </div>
 
-    <label style="display:flex;align-items:center;gap:6px;margin-bottom:10px;">
-        <input id="postToGithub" type="checkbox" /> Post inline comments to GitHub PR
-    </label>
+        <nav class="popup-tabs" role="tablist" aria-label="CodEra panels">
+            <button type="button" class="popup-tab" id="tabSettings" role="tab" aria-selected="true"
+                aria-controls="panelSettings">Settings</button>
+            <button type="button" class="popup-tab" id="tabFeedback" role="tab" aria-selected="false"
+                aria-controls="panelFeedback" tabindex="-1">Feedback / DPO</button>
+        </nav>
 
-    <button id="saveBtn">Save Locally</button>
-    <div id="status"></div>
+        <div class="tab-panel" id="panelSettings" role="tabpanel" aria-labelledby="tabSettings">
+        <form id="settingsForm" novalidate>
+            <section class="section">
+                <div class="section-head">
+                    <h2>AI Provider</h2>
+                    <a id="providerKeyLink" class="link" href="https://aistudio.google.com/app/apikey" target="_blank"
+                        rel="noopener noreferrer">Get free key ↗</a>
+                </div>
+
+                <div class="provider-tabs" role="radiogroup" aria-label="AI provider">
+                    <button type="button" class="provider-tab" data-provider="gemini" role="radio"
+                        aria-checked="true">Gemini</button>
+                    <button type="button" class="provider-tab" data-provider="groq" role="radio"
+                        aria-checked="false">Groq</button>
+                    <button type="button" class="provider-tab" data-provider="ollama" role="radio"
+                        aria-checked="false">Ollama</button>
+                </div>
+                <input type="hidden" id="provider" value="gemini" />
+                <p class="field-hint provider-hint" id="providerHint">Google Gemini free tier · recommended default</p>
+
+                <div class="field" id="apiKeyField">
+                    <label for="apiKey" id="apiKeyLabel">Gemini API key</label>
+                    <div class="input-group">
+                        <input id="apiKey" type="password" placeholder="AIza..." autocomplete="off"
+                            spellcheck="false" />
+                        <button type="button" class="input-toggle" id="toggleApiKey"
+                            aria-label="Show API key">Show</button>
+                    </div>
+                </div>
+
+                <div class="field">
+                    <label for="model">Model override <span class="optional">optional</span></label>
+                    <input id="model" type="text" list="modelOptions" placeholder="Default: gemini-3.5-flash"
+                        autocomplete="off" spellcheck="false" />
+                    <datalist id="modelOptions"></datalist>
+                </div>
+            </section>
+
+            <section class="section">
+                <div class="section-head">
+                    <h2>GitHub</h2>
+                    <a class="link"
+                        href="https://github.com/settings/tokens/new?scopes=repo&description=CodEra%20PR%20Reviewer"
+                        target="_blank" rel="noopener noreferrer">Create token ↗</a>
+                </div>
+
+                <div class="field">
+                    <label for="githubToken">Personal access token <span class="optional">optional</span></label>
+                    <div class="input-group">
+                        <input id="githubToken" type="password" placeholder="ghp_... or github_pat_..."
+                            autocomplete="off" spellcheck="false" />
+                        <button type="button" class="input-toggle" id="toggleGithubToken"
+                            aria-label="Show GitHub token">Show</button>
+                    </div>
+                    <p class="field-hint">Needed for private repositories and posting reviews to GitHub.</p>
+                </div>
+
+                <label class="toggle-row" for="postToGithub">
+                    <span class="toggle-copy">
+                        <span class="toggle-title">Post comments to GitHub</span>
+                        <span class="toggle-desc">Publish verified inline comments (requires a token).</span>
+                    </span>
+                    <input id="postToGithub" type="checkbox" class="switch" />
+                </label>
+
+                <label class="toggle-row" for="includeStyleTips">
+                    <span class="toggle-copy">
+                        <span class="toggle-title">Include code-quality suggestions</span>
+                        <span class="toggle-desc">Also flag readability and maintainability improvements.</span>
+                    </span>
+                    <input id="includeStyleTips" type="checkbox" class="switch" />
+                </label>
+            </section>
+
+            <div class="save-bar">
+                <div class="form-status" id="status" role="status" aria-live="polite"></div>
+                <button type="submit" class="btn-save" id="saveBtn">Save settings</button>
+            </div>
+        </form>
+        </div>
+
+        <div class="tab-panel" id="panelFeedback" role="tabpanel" aria-labelledby="tabFeedback" hidden>
+            <section class="section feedback-section">
+                <div class="section-head">
+                    <h2>Feedback / DPO</h2>
+                    <button type="button" class="text-btn" id="refreshFeedback" title="Refresh feedback">
+                        Refresh
+                    </button>
+                </div>
+                <p class="feedback-intro">
+                    Your decisions train the local DPO dataset. <strong>Accept</strong> prefers the suggested
+                    fix; <strong>Reject</strong> (false positive or bad fix) prefers the original code.
+                </p>
+
+                <div class="stats-grid" aria-label="Feedback totals">
+                    <div class="stat-tile">
+                        <span class="stat-value is-accepted" id="statAccepted">0</span>
+                        <span class="stat-label">Accepted</span>
+                    </div>
+                    <div class="stat-tile">
+                        <span class="stat-value is-rejected" id="statRejected">0</span>
+                        <span class="stat-label">Rejected</span>
+                    </div>
+                    <div class="stat-tile">
+                        <span class="stat-value" id="statRate">0%</span>
+                        <span class="stat-label">Accept rate</span>
+                    </div>
+                    <div class="stat-tile">
+                        <span class="stat-value" id="statPairs">0</span>
+                        <span class="stat-label">DPO pairs</span>
+                    </div>
+                </div>
+
+                <div class="feedback-toolbar">
+                    <button type="button" class="btn-export" id="exportDpoBtn">Export DPO dataset</button>
+                    <span class="feedback-count" id="feedbackCount">No decisions yet</span>
+                </div>
+                <div class="feedback-status" id="feedbackStatus" role="status" aria-live="polite"></div>
+
+                <div class="feedback-empty" id="feedbackEmpty" hidden>
+                    No feedback yet. Open a GitHub PR, run a review, and Accept or Reject a finding.
+                </div>
+                <ul class="feedback-list" id="feedbackList" aria-label="Recent feedback decisions"></ul>
+            </section>
+        </div>
+
+        <footer class="app-footer">
+            <span>Open any GitHub PR, then click the <strong>CodEra</strong> button at the bottom-right.</span>
+            <div class="footer-links">
+                <a href="http://127.0.0.1:8000/docs" target="_blank" rel="noopener noreferrer">API docs</a>
+                <span>·</span>
+                <a href="https://github.com/shreyavni/CodEra-Extension/blob/main/docs/PRIVACY.md" target="_blank"
+                    rel="noopener noreferrer">Privacy</a>
+                <span>·</span>
+                <a href="https://github.com/shreyavni/CodEra-Extension" target="_blank"
+                    rel="noopener noreferrer">GitHub</a>
+            </div>
+        </footer>
+    </main>
     <script src="popup.js"></script>
 </body>
 

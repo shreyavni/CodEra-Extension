@@ -4,9 +4,11 @@ import os
 import sys
 import time
 from pathlib import Path
+
 import matplotlib.pyplot as plt
-from google import genai
 from dotenv import load_dotenv
+from google import genai
+
 load_dotenv()  # Automatically finds .env at project root
 
 # Allow importing backend/agents.py directly from project root
@@ -63,7 +65,7 @@ PR Diff:
 
 
 def run_full_codera(sample: dict, api_key: str) -> list[dict]:
-    """Mode 3: Full CodEra (Repo-RAG + Security Agent + Logic Agent + Critic Verifier)."""
+    """Mode 3: Full CodEra (Repo-RAG + Hunter + Context Verifier + Patch Generator + Sandbox)."""
     changed_files = [{"filename": sample["filename"], "status": "modified", "patch": sample["diff"]}]
     return run_full_review_pipeline(
         changed_files=changed_files,

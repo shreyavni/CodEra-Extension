@@ -1,0 +1,167 @@
+import importlib.util
+import shutil
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+EXTENSION_DIR = REPO_ROOT / "extension"
+PACKAGER_PATH = REPO_ROOT / "scripts" / "package_extension.py"
+
+
+def _load_packager():
+    spec = importlib.util.spec_from_file_location("package_extension", PACKAGER_PATH)
+    module = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    spec.loader.exec_module(module)
+    return module
+
+
+package_extension = _load_packager()
+
+
+class ExtensionPackageTests(unittest.TestCase):
+    def test_extension_is_valid(self):
+        self.assertEqual(package_extension.validate_extension(), [])
+
+    def test_manifest_metadata_and_permissions(self):
+        manifest = package_extension.load_manifest()
+        self.assertEqual(manifest["manifest_version"], 3)
+        self.assertLessEqual(len(manifest["description"]), 132)
+        self.assertFalse(manifest.get("externally_connectable"))
+        self.assertEqual(manifest.get("permissions"), ["storage"])
+        self.assertEqual(manifest.get("background", {}).get("service_worker"), "background.js")
+        for host in ("https://github.com/*", "http://127.0.0.1:8000/*"):
+            self.assertIn(host, manifest["host_permissions"])
+
+    def test_manifest_referenced_files_exist(self):
+        manifest = package_extension.load_manifest()
+        refs = package_extension._referenced_files(manifest)
+        self.assertIn("content.js", refs)
+        self.assertIn("panel.css", refs)
+        self.assertIn("background.js", refs)
+        for rel in refs:
+            self.assertTrue((EXTENSION_DIR / rel).is_file(), f"Missing {rel}")
+
+    def test_popup_has_no_inline_handlers(self):
+        popup_html = (EXTENSION_DIR / "popup.html").read_text(encoding="utf-8")
+        self.assertNotRegex(popup_html, r"\son[a-z]+\s*=")
+        self.assertIn('src="popup.js"', popup_html)
+        self.assertIn('href="popup.css"', popup_html)
+
+    def test_extension_js_does_not_use_dynamic_code(self):
+        for js_file in EXTENSION_DIR.glob("*.js"):
+            source = js_file.read_text(encoding="utf-8")
+            for pattern in ("eval(", "new Function", "document.write("):
+                self.assertNotIn(pattern, source, f"{pattern} found in {js_file.name}")
+
+    def test_content_script_uses_background_worker(self):
+        content_js = (EXTENSION_DIR / "content.js").read_text(encoding="utf-8")
+        self.assertIn("codera-review", content_js)
+        self.assertIn("codera:feedback", content_js)
+        self.assertNotIn("http://127.0.0.1:8000/review", content_js)
+
+    def test_feedback_dpo_ui_and_worker_wiring(self):
+        popup_html = (EXTENSION_DIR / "popup.html").read_text(encoding="utf-8")
+        popup_js = (EXTENSION_DIR / "popup.js").read_text(encoding="utf-8")
+        background_js = (EXTENSION_DIR / "background.js").read_text(encoding="utf-8")
+        content_js = (EXTENSION_DIR / "content.js").read_text(encoding="utf-8")
+
+        for element_id in (
+            "tabFeedback",
+            "panelFeedback",
+            "statAccepted",
+            "statRejected",
+            "statPairs",
+            "exportDpoBtn",
+            "feedbackList",
+        ):
+            self.assertIn(f'id="{element_id}"', popup_html)
+
+        self.assertIn("false positive or bad fix", popup_html)
+        self.assertIn("Reject (false positive or bad fix)", popup_js)
+        self.assertIn("gemini-3.5-flash", popup_html)
+        self.assertIn("gemini-3.5-flash-lite", popup_js)
+        self.assertNotIn("gemini-2.5-flash-lite", popup_js)
+        self.assertIn("Export DPO dataset", popup_html)
+        for message_type in (
+            "codera:feedback-list",
+            "codera:feedback-remove",
+            "codera:feedback-export",
+        ):
+            self.assertIn(f'"{message_type}"', background_js)
+            self.assertIn(f'"{message_type}"', popup_js)
+
+        self.assertIn("Confirm reject", content_js)
+        self.assertIn("Reject (false positive or bad fix)", content_js)
+        self.assertIn("sandbox-verified fix", content_js.lower())
+        self.assertIn("chrome.storage.onChanged", content_js)
+
+    def test_build_zip_has_manifest_at_root(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            output = Path(temp_dir) / "codera.zip"
+            built = package_extension.build_zip(output)
+            self.assertEqual(built, output)
+            with zipfile.ZipFile(built) as archive:
+                names = archive.namelist()
+            self.assertIn("manifest.json", names)
+            self.assertIn("background.js", names)
+            self.assertIn("content.js", names)
+            self.assertIn("panel.css", names)
+            self.assertIn("popup.html", names)
+            self.assertIn("icons/icon128.png", names)
+            self.assertFalse(any(name.startswith("/") or ".." in name for name in names))
+            self.assertFalse(any(name.endswith((".md", ".py", ".zip")) for name in names))
+
+    def test_site_landing_page_and_download_are_current(self):
+        version = package_extension.load_manifest()["version"]
+        index_html = (REPO_ROOT / "docs" / "index.html").read_text(encoding="utf-8")
+        self.assertIn(f"downloads/codera-extension-v{version}.zip", index_html)
+        self.assertIn('href="site.css"', index_html)
+        self.assertIn('src="site.js"', index_html)
+        for asset in ("site.css", "site.js", "privacy.html", f"downloads/codera-extension-v{version}.zip"):
+            self.assertTrue((REPO_ROOT / "docs" / asset).is_file(), f"Missing docs/{asset}")
+
+        privacy_html = (REPO_ROOT / "docs" / "privacy.html").read_text(encoding="utf-8")
+        self.assertIn('href="index.html"', privacy_html)
+        self.assertIn(f'href="downloads/codera-extension-v{version}.zip"', privacy_html)
+
+        site_zip = REPO_ROOT / "docs" / "downloads" / f"codera-extension-v{version}.zip"
+        with zipfile.ZipFile(site_zip) as archive:
+            self.assertIn("manifest.json", archive.namelist())
+            self.assertEqual(archive.read("manifest.json"), (EXTENSION_DIR / "manifest.json").read_bytes())
+
+    def test_publish_site_download_removes_stale_versions(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            temp = Path(temp_dir)
+            built = package_extension.build_zip(temp / "built.zip")
+            site_dir = temp / "downloads"
+            site_dir.mkdir()
+            stale = site_dir / "codera-extension-v0.0.1.zip"
+            stale.write_bytes(b"old")
+            published = package_extension.publish_site_download(built, site_dir)
+            version = package_extension.load_manifest()["version"]
+            self.assertEqual(published.name, f"codera-extension-v{version}.zip")
+            self.assertTrue(published.is_file())
+            self.assertFalse(stale.exists())
+
+    def test_validate_detects_missing_icon(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            copy_dir = Path(temp_dir) / "extension"
+            shutil.copytree(EXTENSION_DIR, copy_dir)
+            (copy_dir / "icons" / "icon48.png").unlink()
+            errors = package_extension.validate_extension(copy_dir)
+            self.assertTrue(any("icon48.png" in error for error in errors), errors)
+
+    def test_validate_detects_missing_referenced_script(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            copy_dir = Path(temp_dir) / "extension"
+            shutil.copytree(EXTENSION_DIR, copy_dir)
+            (copy_dir / "background.js").unlink()
+            errors = package_extension.validate_extension(copy_dir)
+            self.assertTrue(any("background.js" in error for error in errors), errors)
+
+
+if __name__ == "__main__":
+    unittest.main()

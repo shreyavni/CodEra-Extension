@@ -1,5 +1,16 @@
 .env
 venv/
+backend/venv312/
 .venv/
 __pycache__/
 *.pyc
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+/pr-review-agent/
+/explaination.md
+/feedback/
+/backend/feedback/
+/backend/chroma/
+/backend/qdrant/
+/dist/

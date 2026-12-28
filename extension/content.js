@@ -1,120 +1,1281 @@
-const API_URL = "http://127.0.0.1:8000/review";
+(() => {
+  "use strict";
 
-function isPrPage() {
-  return /^\/[^/]+\/[^/]+\/pull\/\d+/.test(window.location.pathname);
-}
+  const CACHE_KEY = "coderaReviewCache";
+  const DECISIONS_KEY = "reviewDecisions";
+  const MAX_CACHED_PRS = 8;
+  const PANEL_CSS_URL = chrome.runtime.getURL("panel.css");
 
-function getCleanPrUrl() {
-  const match = window.location.href.match(
-    /^https:\/\/github\.com\/[^/]+\/[^/]+\/pull\/\d+/
-  );
-  return match ? match[0] : window.location.href;
-}
+  const SEVERITY_ORDER = { critical: 0, high: 1, medium: 2, low: 3 };
+  const PROVIDER_LABELS = { gemini: "Gemini", groq: "Groq", ollama: "Ollama" };
+  const LOADING_STEPS = [
+    "Fetching the PR diff and repository snapshot…",
+    "Indexing code with AST-aware embeddings…",
+    "Running the security and bug-hunter agent…",
+    "Cross-checking findings against repository context…",
+    "Generating fixes and verifying them in the sandbox…",
+    "Finalizing the review (large repos can take a few minutes)…",
+  ];
 
-function renderPanel(comments, posted, ragCount) {
-  let panel = document.getElementById("ai-pr-review-panel");
-  if (!panel) {
-    panel = document.createElement("div");
-    panel.id = "ai-pr-review-panel";
-    panel.style.cssText =
-      "position:fixed;top:60px;right:20px;width:360px;max-height:80vh;overflow-y:auto;" +
-      "background:#0d1117;color:#c9d1d9;border:1px solid #30363d;border-radius:8px;" +
-      "padding:14px;z-index:99999;font-family:system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,0.4);";
-    document.body.appendChild(panel);
+  const SHIELD_SVG =
+    '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
+    '<path d="M12 2.5 4.5 5.5v6.1c0 4.6 3.1 8.4 7.5 9.9 4.4-1.5 7.5-5.3 7.5-9.9V5.5L12 2.5Z" fill="currentColor"/>' +
+    '<path d="m8.4 12.1 2.5 2.5 4.8-4.9" stroke="#312e81" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>' +
+    "</svg>";
+  const REFRESH_SVG =
+    '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5v6h-6"/></svg>';
+  const CLOSE_SVG =
+    '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">' +
+    '<path d="M6 6l12 12M18 6 6 18"/></svg>';
+
+  const state = {
+    status: "idle", // idle | loading | result | error
+    prUrl: null,
+    prInfo: null,
+    result: null,
+    cachedReview: null,
+    cached: false,
+    error: "",
+    filter: "all",
+    decisions: {},
+    reviewToken: 0,
+    cancelReview: null,
+    panelOpen: false,
+    loadingStartedAt: 0,
+    loadingStepIndex: 0,
+    loadingTimer: null,
+    loadingStepTimer: null,
+  };
+
+  let host = null;
+  let shadow = null;
+  let els = {};
+
+  /* ---------------------------------------------------------------- */
+  /* Chrome API helpers                                                */
+  /* ---------------------------------------------------------------- */
+
+  function storageGet(keys) {
+    return new Promise((resolve, reject) => {
+      try {
+        chrome.storage.local.get(keys, (data) => {
+          try {
+            const lastError = chrome.runtime.lastError;
+            if (lastError) reject(new Error(lastError.message));
+            else resolve(data || {});
+          } catch {
+            reject(new Error("Extension was updated. Please refresh this page."));
+          }
+        });
+      } catch {
+        reject(new Error("Extension was updated. Please refresh this page."));
+      }
+    });
   }
 
-  const header = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-    <strong>🤖 AI Review (${comments.length} issues | ${ragCount} files indexed)</strong>
-    <button id="ai-panel-close" style="background:none;border:none;color:#8b949e;cursor:pointer;font-size:16px;">✕</button>
-  </div>
-  ${posted ? '<div style="color:#3fb950;font-size:12px;margin-bottom:8px;">✅ Inline comments posted to PR. Refresh Files changed to view.</div>' : ""}`;
-
-  const items = comments.length
-    ? comments
-      .map(
-        (c) => `<div style="border-top:1px solid #30363d;padding:8px 0;font-size:12px;">
-            <div><strong>${c.filename}:${c.line}</strong> · <span style="color:#f85149;">${c.severity.toUpperCase()}</span> · ${c.category} (${Math.round(c.confidence * 100)}%)</div>
-            <div style="margin-top:4px;line-height:1.4;">${c.comment}</div>
-          </div>`
-      )
-      .join("")
-    : `<div style="font-size:13px;color:#8b949e;">No verified bugs or vulnerabilities found.</div>`;
-
-  panel.innerHTML = header + items;
-  document.getElementById("ai-panel-close").onclick = () => panel.remove();
-}
-
-function injectButton() {
-  const existing = document.getElementById("ai-pr-review-btn");
-
-  // Remove button if user navigated away from a PR page
-  if (!isPrPage()) {
-    if (existing) existing.remove();
-    return;
+  function storageSet(values) {
+    return new Promise((resolve) => {
+      try {
+        chrome.storage.local.set(values, () => resolve());
+      } catch {
+        resolve();
+      }
+    });
   }
-  if (existing) return;
 
-  const btn = document.createElement("button");
-  btn.id = "ai-pr-review-btn";
-  btn.innerText = "🤖 AI Review PR";
+  function sendBackgroundMessage(message, timeoutMs = 25000) {
+    return new Promise((resolve, reject) => {
+      let settled = false;
+      const timer = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        reject(new Error("Timed out waiting for the backend. Is it still running?"));
+      }, timeoutMs);
 
-  btn.onclick = async () => {
-    const { geminiKey, githubToken, postToGithub } = await chrome.storage.local.get([
-      "geminiKey",
-      "githubToken",
-      "postToGithub",
-    ]);
-    if (!geminiKey) {
-      alert("Open the extension popup and save your Gemini API key first.");
+      const finish = (callback) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        callback();
+      };
+
+      const unavailable = () =>
+        new Error("Extension was updated. Please refresh this page.");
+
+      try {
+        chrome.runtime.sendMessage(message, (response) => {
+          finish(() => {
+            try {
+              const lastError = chrome.runtime.lastError;
+              if (lastError) {
+                reject(unavailable());
+                return;
+              }
+              if (!response) {
+                reject(
+                  new Error("No response from the extension worker. Refresh the page and retry.")
+                );
+                return;
+              }
+              resolve(response);
+            } catch {
+              reject(unavailable());
+            }
+          });
+        });
+      } catch {
+        finish(() => reject(unavailable()));
+      }
+    });
+  }
+
+  function runReviewRequest(payload) {
+    let port = null;
+    let settled = false;
+    let pingTimer = null;
+    let resolvePromise;
+    let rejectPromise;
+
+    const promise = new Promise((resolve, reject) => {
+      resolvePromise = resolve;
+      rejectPromise = reject;
+    });
+
+    const cleanup = () => {
+      if (pingTimer) clearInterval(pingTimer);
+      pingTimer = null;
+    };
+
+    try {
+      port = chrome.runtime.connect({ name: "codera-review" });
+    } catch {
+      rejectPromise(new Error("Extension was updated. Please refresh this page."));
+      return { promise, cancel: () => {} };
+    }
+
+    port.onMessage.addListener((message) => {
+      if (!message || message.type !== "result" || settled) return;
+      settled = true;
+      cleanup();
+      if (message.ok) resolvePromise(message.data);
+      else rejectPromise(new Error(message.error || "Review failed."));
+      try {
+        port.disconnect();
+      } catch {
+        /* already closed */
+      }
+    });
+
+    port.onDisconnect.addListener(() => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      rejectPromise(
+        new Error("The connection to the CodEra worker was interrupted. Keep the tab open and retry.")
+      );
+    });
+
+    try {
+      port.postMessage({ type: "review", payload });
+    } catch {
+      settled = true;
+      cleanup();
+      rejectPromise(new Error("Extension was updated. Please refresh this page."));
+      return { promise, cancel: () => {} };
+    }
+
+    // Keeps the MV3 service worker alive while a long review is running.
+    pingTimer = setInterval(() => {
+      if (settled) return;
+      try {
+        port.postMessage({ type: "ping" });
+      } catch {
+        /* ignore */
+      }
+    }, 15000);
+
+    const cancel = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      try {
+        port.postMessage({ type: "cancel" });
+      } catch {
+        /* ignore */
+      }
+      try {
+        port.disconnect();
+      } catch {
+        /* ignore */
+      }
+      rejectPromise(new Error("Review cancelled."));
+    };
+
+    return { promise, cancel };
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Cache + decisions                                                 */
+  /* ---------------------------------------------------------------- */
+
+  async function readCache() {
+    try {
+      const data = await storageGet([CACHE_KEY]);
+      const cache = data[CACHE_KEY];
+      return cache && typeof cache === "object" ? cache : {};
+    } catch {
+      return {};
+    }
+  }
+
+  async function getCachedReview(prUrl) {
+    const cache = await readCache();
+    return cache[prUrl] || null;
+  }
+
+  async function saveCachedReview(result) {
+    const cache = await readCache();
+    cache[result.prUrl] = result;
+    const recent = Object.entries(cache)
+      .sort((a, b) => (b[1].reviewedAt || 0) - (a[1].reviewedAt || 0))
+      .slice(0, MAX_CACHED_PRS);
+    await storageSet({ [CACHE_KEY]: Object.fromEntries(recent) });
+  }
+
+  async function loadDecisions() {
+    const data = await storageGet([DECISIONS_KEY]);
+    const decisions = data[DECISIONS_KEY];
+    state.decisions = decisions && typeof decisions === "object" ? decisions : {};
+  }
+
+  function getDecisionKey(comment) {
+    return [
+      state.prUrl || "",
+      comment.filename || "",
+      comment.line || "",
+      comment.category || "",
+    ].join("::");
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Formatting helpers                                                */
+  /* ---------------------------------------------------------------- */
+
+  function createElement(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  function formatDuration(ms) {
+    if (!Number.isFinite(ms) || ms <= 0) return "";
+    if (ms < 1000) return `${Math.round(ms)} ms`;
+    if (ms < 60000) return `${(ms / 1000).toFixed(1)} s`;
+    const minutes = Math.floor(ms / 60000);
+    const seconds = Math.round((ms % 60000) / 1000);
+    return `${minutes}m ${seconds}s`;
+  }
+
+  function formatRelativeTime(timestamp) {
+    if (!timestamp) return "earlier";
+    const seconds = Math.max(0, Math.round((Date.now() - timestamp) / 1000));
+    if (seconds < 45) return "just now";
+    const minutes = Math.round(seconds / 60);
+    if (minutes < 60) return `${minutes} min ago`;
+    const hours = Math.round(minutes / 60);
+    if (hours < 24) return `${hours} hr ago`;
+    return new Date(timestamp).toLocaleString();
+  }
+
+  function computeSummary(comments) {
+    const bySeverity = { critical: 0, high: 0, medium: 0, low: 0 };
+    const byCategory = { security: 0, logic: 0, quality: 0 };
+    let verifiedFixes = 0;
+    for (const comment of comments) {
+      const severity = String(comment.severity || "medium").toLowerCase();
+      const category = String(comment.category || "logic").toLowerCase();
+      if (severity in bySeverity) bySeverity[severity] += 1;
+      if (category in byCategory) byCategory[category] += 1;
+      if (comment.verification_status === "passed" && comment.suggested_code) {
+        verifiedFixes += 1;
+      }
+    }
+    const highest =
+      ["critical", "high", "medium", "low"].find((level) => bySeverity[level] > 0) || null;
+    return {
+      total: comments.length,
+      by_severity: bySeverity,
+      by_category: byCategory,
+      verified_fixes: verifiedFixes,
+      highest_severity: highest,
+    };
+  }
+
+  function sortComments(comments) {
+    return [...comments].sort((a, b) => {
+      const severityA = SEVERITY_ORDER[String(a.severity || "").toLowerCase()] ?? 9;
+      const severityB = SEVERITY_ORDER[String(b.severity || "").toLowerCase()] ?? 9;
+      if (severityA !== severityB) return severityA - severityB;
+      return (Number(b.confidence) || 0) - (Number(a.confidence) || 0);
+    });
+  }
+
+  function commentMatchesFilter(comment, filter) {
+    if (filter === "all") return true;
+    if (filter === "fixes") {
+      return comment.verification_status === "passed" && Boolean(comment.suggested_code);
+    }
+    return String(comment.category || "").toLowerCase() === filter;
+  }
+
+  function getPrInfo() {
+    const match = window.location.pathname.match(/^\/([^/]+)\/([^/]+)\/pull\/(\d+)(?:\/|$)/);
+    if (!match) return null;
+    const [, owner, repo, number] = match;
+    return {
+      owner,
+      repo,
+      number: Number(number),
+      url: `https://github.com/${owner}/${repo}/pull/${number}`,
+    };
+  }
+
+  function prLabel() {
+    const info = state.prInfo;
+    return info ? `${info.owner}/${info.repo} #${info.number}` : "Pull request";
+  }
+
+  async function copyText(text) {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+    } catch {
+      /* fall through to legacy copy */
+    }
+    try {
+      const area = document.createElement("textarea");
+      area.value = text;
+      area.setAttribute("readonly", "");
+      area.style.position = "fixed";
+      area.style.opacity = "0";
+      document.body.appendChild(area);
+      area.select();
+      const ok = document.execCommand("copy");
+      area.remove();
+      return ok;
+    } catch {
+      return false;
+    }
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Theme                                                             */
+  /* ---------------------------------------------------------------- */
+
+  function applyTheme() {
+    if (!host) return;
+    const html = document.documentElement;
+    const mode = (html.getAttribute("data-color-mode") || "").toLowerCase();
+    let theme;
+    if (mode === "dark" || mode === "light") {
+      theme = mode;
+    } else {
+      const prefersLight =
+        window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches;
+      theme = prefersLight ? "light" : "dark";
+    }
+    host.setAttribute("data-theme", theme);
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* DOM setup                                                         */
+  /* ---------------------------------------------------------------- */
+
+  function ensureRoot() {
+    if (host && shadow && document.documentElement.contains(host)) return;
+    if (host && shadow && !document.documentElement.contains(host)) {
+      document.documentElement.appendChild(host);
       return;
     }
 
-    btn.innerText = "Reviewing...";
-    btn.disabled = true;
+    const stale = document.getElementById("codera-root-host");
+    if (stale) stale.remove();
+
+    host = document.createElement("div");
+    host.id = "codera-root-host";
+    host.setAttribute("data-theme", "dark");
+    shadow = host.attachShadow({ mode: "open" });
+    shadow.innerHTML = `
+      <link rel="stylesheet" href="${PANEL_CSS_URL}" />
+      <button class="launcher" id="codera-launcher" type="button" aria-label="Open CodEra pull request review">
+        <span class="launcher-mark">${SHIELD_SVG}</span>
+        <span class="launcher-spinner" aria-hidden="true"></span>
+        <span class="launcher-text" id="codera-launcher-text">Review PR</span>
+      </button>
+      <section class="panel" id="codera-panel" role="dialog" aria-modal="false" aria-label="CodEra AI review" hidden>
+        <header class="panel-header">
+          <div class="brand">
+            <span class="brand-mark">${SHIELD_SVG}</span>
+            <div class="brand-text">
+              <div class="brand-title">CodEra Review</div>
+              <div class="brand-sub" id="codera-panel-sub">Pull request</div>
+            </div>
+          </div>
+          <div class="panel-actions">
+            <button type="button" class="icon-btn" id="codera-rerun-btn" title="Re-run review" aria-label="Re-run review" hidden>${REFRESH_SVG}</button>
+            <button type="button" class="icon-btn" id="codera-close-btn" title="Close" aria-label="Close review panel">${CLOSE_SVG}</button>
+          </div>
+        </header>
+        <div class="panel-body" id="codera-panel-body">
+          <div class="view-loading" id="codera-view-loading" hidden>
+            <div class="spinner" aria-hidden="true"></div>
+            <div class="loading-title">Reviewing pull request…</div>
+            <div class="loading-step" id="codera-loading-step"></div>
+            <div class="loading-elapsed" id="codera-loading-elapsed">0:00 elapsed</div>
+            <div class="loading-note">Large repositories can take 1–3 minutes. Keep this tab open.</div>
+            <button type="button" class="btn btn-ghost" id="codera-cancel-btn">Cancel review</button>
+          </div>
+          <div class="view-error" id="codera-view-error" hidden>
+            <div class="error-icon" aria-hidden="true">!</div>
+            <div class="error-title">Review failed</div>
+            <div class="error-message" id="codera-error-message"></div>
+            <button type="button" class="btn btn-primary" id="codera-retry-btn">Try again</button>
+          </div>
+          <div class="view-result" id="codera-view-result" hidden>
+            <div class="banner" id="codera-banner" hidden></div>
+            <div class="summary" id="codera-summary"></div>
+            <div class="filters" id="codera-filters" role="group" aria-label="Filter issues"></div>
+            <div class="decision-legend" id="codera-decision-legend" hidden>
+              <strong>Your feedback trains DPO:</strong> Accept prefers the suggested fix · Reject
+              (false positive or bad fix) prefers the original code.
+            </div>
+            <div class="issues" id="codera-issues"></div>
+            <div class="empty" id="codera-empty" hidden></div>
+          </div>
+        </div>
+        <footer class="panel-footer">
+          <span>Local backend · 127.0.0.1:8000</span>
+          <span>Keys stay in this browser</span>
+        </footer>
+      </section>
+    `;
+    document.documentElement.appendChild(host);
+
+    const byId = (id) => shadow.getElementById(id);
+    els = {
+      launcher: byId("codera-launcher"),
+      launcherText: byId("codera-launcher-text"),
+      panel: byId("codera-panel"),
+      panelSub: byId("codera-panel-sub"),
+      panelBody: byId("codera-panel-body"),
+      rerunBtn: byId("codera-rerun-btn"),
+      closeBtn: byId("codera-close-btn"),
+      viewLoading: byId("codera-view-loading"),
+      viewError: byId("codera-view-error"),
+      viewResult: byId("codera-view-result"),
+      loadingStep: byId("codera-loading-step"),
+      loadingElapsed: byId("codera-loading-elapsed"),
+      cancelBtn: byId("codera-cancel-btn"),
+      errorMessage: byId("codera-error-message"),
+      retryBtn: byId("codera-retry-btn"),
+      banner: byId("codera-banner"),
+      summary: byId("codera-summary"),
+      filters: byId("codera-filters"),
+      decisionLegend: byId("codera-decision-legend"),
+      issues: byId("codera-issues"),
+      empty: byId("codera-empty"),
+    };
+
+    els.launcher.addEventListener("click", handleLauncherClick);
+    els.closeBtn.addEventListener("click", closePanel);
+    els.cancelBtn.addEventListener("click", handleCancelClick);
+    els.retryBtn.addEventListener("click", () => startReview());
+    els.rerunBtn.addEventListener("click", () => startReview());
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Launcher + panel state                                            */
+  /* ---------------------------------------------------------------- */
+
+  function setLauncher(text, loading, hasCache) {
+    if (!els.launcher) return;
+    els.launcherText.textContent = text;
+    els.launcher.classList.toggle("is-loading", Boolean(loading));
+    els.launcher.classList.toggle("has-cache", Boolean(hasCache));
+    els.launcher.setAttribute("aria-busy", String(Boolean(loading)));
+  }
+
+  function openPanel() {
+    ensureRoot();
+    state.panelOpen = true;
+    host.removeAttribute("data-ready");
+    applyTheme();
+    els.panel.hidden = false;
+    if (els.panelBody && state.status !== "loading") els.panelBody.scrollTop = 0;
+    requestAnimationFrame(() => {
+      if (els.panel) els.panel.classList.add("is-open");
+    });
+    render();
+  }
+
+  function closePanel() {
+    state.panelOpen = false;
+    if (els.panel) {
+      els.panel.classList.remove("is-open");
+      els.panel.hidden = true;
+    }
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Loading timers                                                    */
+  /* ---------------------------------------------------------------- */
+
+  function stopLoadingTimers() {
+    if (state.loadingTimer) clearInterval(state.loadingTimer);
+    if (state.loadingStepTimer) clearInterval(state.loadingStepTimer);
+    state.loadingTimer = null;
+    state.loadingStepTimer = null;
+  }
+
+  function updateLoadingElapsed() {
+    if (!els.loadingElapsed) return;
+    const elapsedSeconds = Math.max(0, Math.floor((Date.now() - state.loadingStartedAt) / 1000));
+    const minutes = Math.floor(elapsedSeconds / 60);
+    const seconds = elapsedSeconds % 60;
+    els.loadingElapsed.textContent = `${minutes}:${String(seconds).padStart(2, "0")} elapsed`;
+  }
+
+  function startLoadingTimers() {
+    stopLoadingTimers();
+    state.loadingStepIndex = 0;
+    if (els.loadingStep) els.loadingStep.textContent = LOADING_STEPS[0];
+    updateLoadingElapsed();
+    state.loadingTimer = setInterval(updateLoadingElapsed, 500);
+    state.loadingStepTimer = setInterval(() => {
+      state.loadingStepIndex = Math.min(state.loadingStepIndex + 1, LOADING_STEPS.length - 1);
+      if (els.loadingStep) els.loadingStep.textContent = LOADING_STEPS[state.loadingStepIndex];
+    }, 5000);
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Review lifecycle                                                  */
+  /* ---------------------------------------------------------------- */
+
+  function cancelActiveReview() {
+    state.reviewToken += 1;
+    if (state.cancelReview) {
+      const cancel = state.cancelReview;
+      state.cancelReview = null;
+      try {
+        cancel();
+      } catch {
+        /* ignore */
+      }
+    }
+    stopLoadingTimers();
+    if (state.status === "loading") {
+      state.status = "idle";
+      state.result = null;
+      state.error = "";
+    }
+  }
+
+  function showError(message, launcherLabel) {
+    state.status = "error";
+    state.error = message;
+    state.result = null;
+    state.cached = false;
+    cancelActiveReview();
+    state.status = "error";
+    state.error = message;
+    const hasCache = Boolean(state.cachedReview);
+    setLauncher(launcherLabel || "Retry review", false, hasCache);
+    if (state.panelOpen) render();
+    else openPanel();
+  }
+
+  async function startReview() {
+    const info = state.prInfo || getPrInfo();
+    if (!info) return;
+    if (state.prInfo && state.prInfo.url !== info.url) return;
+
+    let settings;
+    try {
+      settings = await storageGet([
+        "provider",
+        "apiKey",
+        "geminiKey",
+        "model",
+        "githubToken",
+        "postToGithub",
+        "includeStyleTips",
+        DECISIONS_KEY,
+      ]);
+    } catch (error) {
+      showError(error.message || "Could not read extension settings. Refresh the page and retry.");
+      return;
+    }
+
+    const provider = settings.provider || "gemini";
+    const apiKey =
+      provider === "ollama" ? "" : String(settings.apiKey || settings.geminiKey || "").trim();
+    if (provider !== "ollama" && !apiKey) {
+      showError(
+        `No API key saved for ${PROVIDER_LABELS[provider] || provider}.\n\nClick the CodEra icon in your browser toolbar, add your API key, and press Save.`
+      );
+      return;
+    }
+
+    cancelActiveReview();
+    const token = ++state.reviewToken;
+    state.status = "loading";
+    state.error = "";
+    state.cached = false;
+    state.result = null;
+    state.filter = "all";
+    state.decisions =
+      settings[DECISIONS_KEY] && typeof settings[DECISIONS_KEY] === "object"
+        ? settings[DECISIONS_KEY]
+        : {};
+    state.loadingStartedAt = Date.now();
+    startLoadingTimers();
+    setLauncher("Reviewing…", true, false);
+    if (!state.panelOpen) openPanel();
+    else render();
+
+    const startedAt = performance.now();
+    const request = runReviewRequest({
+      pr_url: info.url,
+      provider,
+      api_key: apiKey || null,
+      gemini_api_key: provider === "gemini" ? apiKey || null : null,
+      model: settings.model || null,
+      github_token: settings.githubToken || null,
+      post_to_github: Boolean(settings.postToGithub),
+      include_style_tips: Boolean(settings.includeStyleTips),
+    });
+    state.cancelReview = request.cancel;
 
     try {
-      const res = await fetch(API_URL, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          pr_url: getCleanPrUrl(),
-          gemini_api_key: geminiKey,
-          github_token: githubToken || null,
-          post_to_github: Boolean(postToGithub),
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.detail || "Request failed");
-      renderPanel(data.comments || [], data.posted, data.rag_files_indexed || 0);
-    } catch (err) {
-      alert("AI Review failed: " + err.message);
-    } finally {
-      btn.innerText = "🤖 AI Review PR";
-      btn.disabled = false;
+      const data = await request.promise;
+      if (token !== state.reviewToken) return;
+
+      const comments = Array.isArray(data.comments) ? data.comments : [];
+      const result = {
+        prUrl: info.url,
+        comments,
+        posted: Boolean(data.posted),
+        post_mode: data.post_mode || "",
+        post_reason: data.post_reason || "",
+        rag_files_indexed: Number(data.rag_files_indexed) || 0,
+        provider: data.provider || provider,
+        model: data.model || settings.model || "",
+        duration_ms:
+          typeof data.duration_ms === "number"
+            ? data.duration_ms
+            : Math.round(performance.now() - startedAt),
+        reviewedAt: Date.now(),
+        post_requested: Boolean(settings.postToGithub),
+      };
+
+      state.result = result;
+      state.status = "result";
+      state.cached = false;
+      state.error = "";
+      state.cancelReview = null;
+      state.cachedReview = result;
+      stopLoadingTimers();
+      await saveCachedReview(result);
+      if (token !== state.reviewToken) return;
+
+      if (state.panelOpen) {
+        setLauncher("View review", false, true);
+        if (els.panelBody) els.panelBody.scrollTop = 0;
+        render();
+      } else {
+        host.setAttribute("data-ready", "true");
+        setLauncher("Review ready", false, true);
+        render();
+      }
+    } catch (error) {
+      if (token !== state.reviewToken) return;
+      state.cancelReview = null;
+      stopLoadingTimers();
+      const message = (error && error.message) || "Review failed.";
+      if (message === "Review cancelled.") return;
+      state.status = "error";
+      state.error = message;
+      state.result = null;
+      state.cached = false;
+      setLauncher("Retry review", false, Boolean(state.cachedReview));
+      render();
     }
-  };
-
-  // Try GitHub's PR header first; otherwise float at bottom-right
-  const header =
-    document.querySelector(".gh-header-actions") ||
-    document.querySelector("[class*='PageHeader-Actions']");
-
-  if (header) {
-    btn.className = "btn btn-sm btn-primary";
-    btn.style.marginLeft = "8px";
-    header.prepend(btn);
-  } else {
-    btn.style.cssText =
-      "position:fixed;bottom:24px;right:24px;z-index:99998;padding:10px 16px;" +
-      "background:#238636;color:#ffffff;border:1px solid rgba(240,246,252,0.1);" +
-      "border-radius:8px;font-weight:600;font-size:13px;cursor:pointer;" +
-      "box-shadow:0 4px 16px rgba(0,0,0,0.4);";
-    document.body.appendChild(btn);
   }
-}
 
-new MutationObserver(injectButton).observe(document.body, {
-  childList: true,
-  subtree: true,
-});
-injectButton();
+  async function handleLauncherClick() {
+    const info = getPrInfo();
+    if (!info) return;
+    if (state.status === "loading" || state.status === "result" || state.status === "error") {
+      openPanel();
+      return;
+    }
+    if (state.cachedReview) {
+      const cached = state.cachedReview;
+      const url = state.prUrl;
+      try {
+        await loadDecisions();
+      } catch {
+        state.decisions = {};
+      }
+      if (state.prUrl !== url || state.status !== "idle") return;
+      state.result = cached;
+      state.cached = true;
+      state.status = "result";
+      state.filter = "all";
+      openPanel();
+      setLauncher("View last review", false, true);
+      return;
+    }
+    startReview();
+  }
+
+  function handleCancelClick() {
+    const hasCache = Boolean(state.cachedReview);
+    cancelActiveReview();
+    state.status = "idle";
+    state.result = null;
+    state.error = "";
+    closePanel();
+    setLauncher(hasCache ? "View last review" : "Review PR", false, hasCache);
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Rendering                                                         */
+  /* ---------------------------------------------------------------- */
+
+  function render() {
+    if (!els.panel) return;
+    const info = state.prInfo;
+    if (!info) return;
+
+    els.viewLoading.hidden = state.status !== "loading";
+    els.viewError.hidden = state.status !== "error";
+    els.viewResult.hidden = state.status !== "result";
+    els.rerunBtn.hidden = state.status !== "result";
+    els.panelSub.textContent = prLabel();
+
+    if (state.status === "error") {
+      els.errorMessage.textContent = state.error || "Something went wrong.";
+    } else if (state.status === "result" && state.result) {
+      renderResult();
+    }
+  }
+
+  function renderBanner(result, comments) {
+    els.banner.hidden = true;
+    els.banner.className = "banner";
+    els.banner.replaceChildren();
+
+    let type = "";
+    let text = "";
+    let actionLabel = "";
+    let action = null;
+
+    if (state.cached) {
+      type = "is-info";
+      text = `Showing cached results from ${formatRelativeTime(
+        result.reviewedAt
+      )}. Re-run for a fresh review of the latest commits.`;
+      actionLabel = "Re-run";
+      action = () => startReview();
+    } else if (result.post_requested && result.posted) {
+      type = "is-success";
+      text =
+        result.post_mode === "summary_fallback"
+          ? "Posted a summary review to GitHub (GitHub rejected inline comments)."
+          : "Posted inline comments to the GitHub PR. Refresh “Files changed” to see them.";
+    } else if (result.post_requested && !result.posted) {
+      if (comments.length === 0) {
+        type = "is-info";
+        text = "No verified issues were found, so nothing was posted to GitHub.";
+      } else {
+        type = "is-warning";
+        text = `Not posted to GitHub: ${result.post_reason || "unknown reason"}`;
+      }
+    }
+
+    if (!text) return;
+
+    els.banner.hidden = false;
+    els.banner.className = `banner ${type}`;
+    els.banner.appendChild(createElement("div", "banner-text", text));
+    if (actionLabel && action) {
+      const button = createElement("button", "btn btn-small btn-secondary", actionLabel);
+      button.type = "button";
+      button.addEventListener("click", action);
+      els.banner.appendChild(button);
+    }
+  }
+
+  function renderSummary(result, summary) {
+    els.summary.replaceChildren();
+
+    const head = createElement("div", "summary-head");
+    const countWrap = createElement("div", "summary-count-wrap");
+    countWrap.appendChild(createElement("span", "summary-count", summary.total));
+    countWrap.appendChild(
+      createElement(
+        "span",
+        "summary-caption",
+        summary.total === 1 ? "verified issue" : "verified issues"
+      )
+    );
+    head.appendChild(countWrap);
+
+    const chips = createElement("div", "severity-chips");
+    for (const level of ["critical", "high", "medium", "low"]) {
+      const count = summary.by_severity[level];
+      if (!count) continue;
+      const chip = createElement("span", `sev-chip sev-${level}`, `${level} ${count}`);
+      chips.appendChild(chip);
+    }
+    head.appendChild(chips);
+    els.summary.appendChild(head);
+
+    const meta = createElement("div", "summary-meta");
+    const metaItems = [];
+    metaItems.push(
+      result.rag_files_indexed > 0
+        ? `${result.rag_files_indexed} repo files indexed`
+        : "No extra repo files indexed"
+    );
+    metaItems.push(
+      summary.verified_fixes > 0
+        ? `${summary.verified_fixes} sandbox-verified ${summary.verified_fixes === 1 ? "fix" : "fixes"}`
+        : "No verified fixes"
+    );
+    const duration = formatDuration(result.duration_ms);
+    if (duration) metaItems.push(duration);
+    const providerLabel = PROVIDER_LABELS[result.provider] || result.provider || "AI";
+    metaItems.push(result.model ? `${providerLabel} · ${result.model}` : providerLabel);
+    for (const item of metaItems) {
+      meta.appendChild(createElement("span", "", item));
+    }
+    els.summary.appendChild(meta);
+  }
+
+  function renderFilters(comments, summary) {
+    els.filters.replaceChildren();
+    const counts = {
+      all: comments.length,
+      security: summary.by_category.security,
+      logic: summary.by_category.logic,
+      quality: summary.by_category.quality,
+      fixes: summary.verified_fixes,
+    };
+    const filters = [
+      { id: "all", label: "All" },
+      { id: "security", label: "Security" },
+      { id: "logic", label: "Logic" },
+      { id: "quality", label: "Quality" },
+      { id: "fixes", label: "Verified fixes" },
+    ];
+    els.filters.hidden = comments.length === 0;
+    for (const filter of filters) {
+      const button = createElement("button", "filter-btn");
+      button.type = "button";
+      button.setAttribute("aria-pressed", String(state.filter === filter.id));
+      if (state.filter === filter.id) button.classList.add("is-active");
+      button.appendChild(createElement("span", "", filter.label));
+      button.appendChild(createElement("span", "filter-count", counts[filter.id]));
+      button.addEventListener("click", () => {
+        if (state.filter === filter.id) return;
+        state.filter = filter.id;
+        if (els.panelBody) els.panelBody.scrollTop = 0;
+        renderResult();
+      });
+      els.filters.appendChild(button);
+    }
+  }
+
+  function renderEmpty(comments) {
+    els.empty.replaceChildren();
+    els.empty.hidden = false;
+    if (comments.length === 0) {
+      els.empty.appendChild(createElement("div", "empty-title", "No verified bugs found"));
+      els.empty.appendChild(
+        createElement(
+          "div",
+          "empty-sub",
+          "The pipeline found no actionable security or logic issues in this PR."
+        )
+      );
+      return;
+    }
+    els.empty.appendChild(createElement("div", "empty-title", "No issues match this filter"));
+    const clearButton = createElement("button", "btn btn-small btn-secondary empty-action", "Show all issues");
+    clearButton.type = "button";
+    clearButton.addEventListener("click", () => {
+      state.filter = "all";
+      if (els.panelBody) els.panelBody.scrollTop = 0;
+      renderResult();
+    });
+    els.empty.appendChild(clearButton);
+  }
+
+  function renderIssueCard(comment, result) {
+    const severity = String(comment.severity || "medium").toLowerCase();
+    const category = String(comment.category || "logic").toLowerCase();
+    const card = createElement("article", `issue sev-${severity}`);
+
+    const head = createElement("div", "issue-head");
+    head.appendChild(createElement("span", `badge severity-${severity}`, severity));
+    head.appendChild(createElement("span", "badge category", category));
+    const confidence = Math.round((Number(comment.confidence) || 0) * 100);
+    head.appendChild(createElement("span", "confidence", `${confidence}% confidence`));
+    card.appendChild(head);
+
+    const location = createElement("div", "issue-location");
+    location.appendChild(createElement("span", "file-path", comment.filename || "unknown"));
+    location.appendChild(createElement("span", "line-number", `:${comment.line}`));
+    card.appendChild(location);
+
+    card.appendChild(
+      createElement("p", "issue-comment", comment.comment || "No description provided.")
+    );
+
+    const suggestedCode = comment.suggested_code || "";
+    if (suggestedCode && comment.verification_status === "passed") {
+      const fix = createElement("div", "fix");
+      const fixHead = createElement("div", "fix-head");
+      fixHead.appendChild(createElement("span", "fix-head-label", "✓ Sandbox-verified fix"));
+      const copyButton = createElement("button", "copy-btn", "Copy fix");
+      copyButton.type = "button";
+      copyButton.addEventListener("click", async () => {
+        const ok = await copyText(suggestedCode);
+        copyButton.textContent = ok ? "Copied" : "Copy failed";
+        setTimeout(() => {
+          copyButton.textContent = "Copy fix";
+        }, 1500);
+      });
+      fixHead.appendChild(copyButton);
+      fix.appendChild(fixHead);
+      const code = createElement("pre", "fix-code", suggestedCode);
+      fix.appendChild(code);
+      card.appendChild(fix);
+    } else if (suggestedCode) {
+      const withheld = createElement(
+        "div",
+        "withheld",
+        `AI fix withheld — sandbox verification: ${comment.verification_status || "unavailable"}`
+      );
+      if (comment.verification_error) withheld.title = String(comment.verification_error);
+      card.appendChild(withheld);
+    }
+
+    const hasDpoPair = Boolean(
+      suggestedCode.trim() &&
+        String(comment.original_code || "").trim() &&
+        suggestedCode.trim() !== String(comment.original_code || "").trim()
+    );
+    const REJECT_LABEL = "✕ Reject (false positive or bad fix)";
+    const decisionRow = createElement("div", "decision-row");
+    const decisionButtons = createElement("div", "decision-buttons");
+    const acceptButton = createElement("button", "decision-btn accept", "✓ Accept");
+    const rejectButton = createElement("button", "decision-btn reject", REJECT_LABEL);
+    acceptButton.type = "button";
+    rejectButton.type = "button";
+    acceptButton.title = "Accept: prefer the suggested fix in DPO export";
+    rejectButton.title = "Reject as a false positive or bad fix: prefer the original code in DPO export";
+    acceptButton.setAttribute("aria-label", acceptButton.title);
+    rejectButton.setAttribute("aria-label", rejectButton.title);
+    decisionButtons.append(acceptButton, rejectButton);
+    decisionRow.appendChild(decisionButtons);
+    const status = createElement("span", "decision-status");
+    decisionRow.appendChild(status);
+    card.appendChild(decisionRow);
+
+    const decisionKey = getDecisionKey(comment);
+    const savedDecision = state.decisions[decisionKey];
+    const confidenceValue = Number(comment.confidence) || 0;
+    const needsRejectConfirmation =
+      Boolean(suggestedCode) &&
+      comment.verification_status === "passed" &&
+      confidenceValue >= 0.8;
+    let rejectConfirmTimer = null;
+
+    function resetRejectConfirm() {
+      if (rejectConfirmTimer) {
+        clearTimeout(rejectConfirmTimer);
+        rejectConfirmTimer = null;
+      }
+      rejectButton.textContent = REJECT_LABEL;
+      rejectButton.classList.remove("is-confirming");
+    }
+
+    function paintDecision(decision, fromSaved) {
+      resetRejectConfirm();
+      acceptButton.classList.toggle("is-selected", decision === "accepted");
+      rejectButton.classList.toggle("is-selected", decision === "rejected");
+      acceptButton.setAttribute("aria-pressed", String(decision === "accepted"));
+      rejectButton.setAttribute("aria-pressed", String(decision === "rejected"));
+      status.removeAttribute("title");
+      if (decision === "accepted") {
+        if (hasDpoPair) {
+          status.textContent = fromSaved
+            ? "Previously accepted — suggested fix preferred in DPO."
+            : "Accepted — suggested fix preferred in DPO.";
+        } else {
+          status.textContent = fromSaved
+            ? "Previously accepted — issue-level feedback (no DPO pair)."
+            : "Accepted — saved as issue-level feedback (no DPO pair).";
+        }
+        status.className = "decision-status is-accepted";
+      } else if (decision === "rejected") {
+        if (hasDpoPair) {
+          status.textContent = fromSaved
+            ? "Previously rejected — original code preferred in DPO."
+            : "Rejected — original code preferred in DPO.";
+        } else {
+          status.textContent = fromSaved
+            ? "Previously rejected — issue-level feedback (no DPO pair)."
+            : "Rejected — saved as issue-level feedback (no DPO pair).";
+        }
+        status.className = "decision-status is-rejected";
+      } else {
+        status.textContent = "";
+        status.className = "decision-status";
+      }
+    }
+
+    async function chooseDecision(nextDecision) {
+      if (state.decisions[decisionKey] === nextDecision) return;
+      resetRejectConfirm();
+      state.decisions[decisionKey] = nextDecision;
+      paintDecision(nextDecision, false);
+      status.textContent = "Saving feedback…";
+      status.className = "decision-status";
+      acceptButton.disabled = true;
+      rejectButton.disabled = true;
+      await storageSet({ [DECISIONS_KEY]: state.decisions });
+      try {
+        const response = await sendBackgroundMessage({
+          type: "codera:feedback",
+          payload: {
+            pr_url: state.prUrl || result.prUrl,
+            filename: comment.filename || "",
+            line: Number(comment.line) || 1,
+            decision: nextDecision,
+            comment: comment.comment || "",
+            suggested_code: suggestedCode,
+            original_code: comment.original_code || "",
+            severity,
+            category,
+            provider: result.provider || "",
+            model: result.model || "",
+            verification_status: comment.verification_status || "",
+          },
+        });
+        if (!response.ok) throw new Error(response.error || "Feedback failed");
+        paintDecision(nextDecision, false);
+      } catch (error) {
+        if (nextDecision === "accepted") {
+          status.textContent = "Accepted locally · feedback sync failed.";
+        } else {
+          status.textContent = "Rejected locally · feedback sync failed.";
+        }
+        status.className = "decision-status is-error";
+        status.title = (error && error.message) || "Could not reach the backend.";
+      } finally {
+        acceptButton.disabled = false;
+        rejectButton.disabled = false;
+      }
+    }
+
+    function handleRejectClick() {
+      if (state.decisions[decisionKey] === "rejected") return;
+      if (!needsRejectConfirmation) {
+        chooseDecision("rejected");
+        return;
+      }
+      if (rejectButton.classList.contains("is-confirming")) {
+        chooseDecision("rejected");
+        return;
+      }
+      rejectButton.textContent = "Confirm reject";
+      rejectButton.classList.add("is-confirming");
+      const confidencePct = Math.round(confidenceValue * 100);
+      const dpoNote = hasDpoPair
+        ? "Rejecting will prefer the original code over the sandbox-verified fix in DPO export."
+        : "Rejecting will be saved as issue-level feedback.";
+      status.textContent = `Sandbox-verified fix with ${confidencePct}% confidence. ${dpoNote} Click “Confirm reject” to continue.`;
+      status.className = "decision-status is-warning";
+      if (rejectConfirmTimer) clearTimeout(rejectConfirmTimer);
+      rejectConfirmTimer = setTimeout(() => {
+        resetRejectConfirm();
+        if (state.decisions[decisionKey]) {
+          paintDecision(state.decisions[decisionKey], true);
+        } else {
+          status.textContent = "";
+          status.className = "decision-status";
+        }
+      }, 7000);
+    }
+
+    acceptButton.addEventListener("click", () => {
+      resetRejectConfirm();
+      chooseDecision("accepted");
+    });
+    rejectButton.addEventListener("click", handleRejectClick);
+    if (savedDecision) paintDecision(savedDecision, true);
+
+    return card;
+  }
+
+  function renderResult() {
+    const result = state.result;
+    if (!result) return;
+    const comments = Array.isArray(result.comments) ? result.comments : [];
+    const summary = computeSummary(comments);
+
+    renderBanner(result, comments);
+    renderSummary(result, summary);
+    renderFilters(comments, summary);
+    if (els.decisionLegend) els.decisionLegend.hidden = comments.length === 0;
+
+    const sorted = sortComments(comments);
+    const visible = sorted.filter((comment) => commentMatchesFilter(comment, state.filter));
+
+    els.issues.replaceChildren();
+    if (visible.length === 0) {
+      els.issues.hidden = true;
+      renderEmpty(comments);
+    } else {
+      els.empty.hidden = true;
+      els.issues.hidden = false;
+      for (const comment of visible) {
+        els.issues.appendChild(renderIssueCard(comment, result));
+      }
+    }
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Navigation sync                                                   */
+  /* ---------------------------------------------------------------- */
+
+  let syncInFlight = false;
+
+  function scheduleSync() {
+    if (syncInFlight) return;
+    syncInFlight = true;
+    syncPage().finally(() => {
+      syncInFlight = false;
+    });
+  }
+
+  async function syncPage() {
+    ensureRoot();
+    applyTheme();
+
+    const info = getPrInfo();
+    const url = info ? info.url : "";
+
+    if (!document.documentElement.contains(host)) {
+      document.documentElement.appendChild(host);
+    }
+
+    if (!info) {
+      host.setAttribute("data-hidden", "true");
+      if (state.prUrl !== "" || state.status === "loading") {
+        cancelActiveReview();
+        state.prUrl = "";
+        state.prInfo = null;
+        state.status = "idle";
+        state.result = null;
+        state.cachedReview = null;
+        state.cached = false;
+        state.error = "";
+        closePanel();
+      }
+      return;
+    }
+
+    host.removeAttribute("data-hidden");
+
+    if (state.prUrl === url) return;
+
+    cancelActiveReview();
+    state.prUrl = url;
+    state.prInfo = info;
+    state.status = "idle";
+    state.result = null;
+    state.cachedReview = null;
+    state.cached = false;
+    state.error = "";
+    state.filter = "all";
+    state.decisions = {};
+    state.reviewToken += 1;
+    closePanel();
+    setLauncher("Review PR", false, false);
+    render();
+
+    const cached = await getCachedReview(url);
+    if (state.prUrl !== url || state.status !== "idle") return;
+    if (cached) {
+      state.cachedReview = cached;
+      setLauncher("View last review", false, true);
+    }
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Boot                                                              */
+  /* ---------------------------------------------------------------- */
+
+  function boot() {
+    ensureRoot();
+    applyTheme();
+    scheduleSync();
+
+    const themeObserver = new MutationObserver(applyTheme);
+    themeObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-color-mode", "data-light-theme", "data-dark-theme", "class"],
+    });
+    if (window.matchMedia) {
+      const media = window.matchMedia("(prefers-color-scheme: light)");
+      if (media.addEventListener) media.addEventListener("change", applyTheme);
+    }
+
+    for (const eventName of ["turbo:load", "turbo:render", "turbo:frame-load", "pjax:end"]) {
+      document.addEventListener(eventName, scheduleSync, true);
+    }
+    window.addEventListener("popstate", scheduleSync);
+    window.addEventListener("hashchange", scheduleSync);
+
+    document.addEventListener(
+      "keydown",
+      (event) => {
+        if (event.key === "Escape" && state.panelOpen) closePanel();
+      },
+      true
+    );
+
+    if (chrome.storage && chrome.storage.onChanged) {
+      chrome.storage.onChanged.addListener((changes, areaName) => {
+        if (areaName !== "local" || !changes[DECISIONS_KEY]) return;
+        const next = changes[DECISIONS_KEY].newValue;
+        state.decisions = next && typeof next === "object" ? next : {};
+        if (state.result && state.panelOpen) renderResult();
+      });
+    }
+
+    // Safety net for GitHub's client-side router and DOM morphing.
+    setInterval(scheduleSync, 1200);
+  }
+
+  boot();
+})();

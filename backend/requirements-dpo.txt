@@ -1,0 +1,8 @@
+datasets
+trl
+unsloth
+peft
+transformers
+accelerate
+torch
+matplotlib

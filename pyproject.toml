@@ -1,0 +1,13 @@
+[tool.pytest.ini_options]
+pythonpath = ["backend", "evaluation"]
+testpaths = ["backend", "evaluation"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+extend-exclude = ["backend/venv312", "backend/chroma", ".codera-venv"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "SIM", "UP"]
+ignore = ["E501", "E402"]
