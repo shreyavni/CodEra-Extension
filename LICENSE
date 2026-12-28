@@ -1,16 +1,32 @@
-MIT License
+CodEra Non-Commercial License 1.0
 
 Copyright (c) 2026 CodEra contributors
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+of this software and associated documentation files (the "Software"), to use,
+copy, modify, merge, publish, distribute, fork, and create derivative works of
+the Software, subject to the following conditions:
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+1. Attribution and No Claim of Ownership
+   You must include this copyright notice and license text in all copies or
+   substantial portions of the Software. You may not claim the Software, or any
+   substantial portion of it, as your own original work, remove or alter the
+   copyright and attribution notices, or present the original project or an
+   unmodified copy as your own product. Modified versions must clearly indicate
+   that they are modified and must not be represented as the original CodEra
+   project.
+
+2. No Selling or Commercial Exploitation
+   You may not sell, resell, rent, lease, license, sublicense, or otherwise
+   commercially exploit the Software or any derivative work. You may not
+   distribute the Software or any derivative work for a fee, or bundle it into
+   a paid product or paid service, without prior written permission from the
+   copyright holder. Personal, educational, research, and internal
+   non-commercial use is permitted.
+
+3. No Trademark Rights
+   This license grants no rights to use the CodEra name or logo except to
+   credit the original project and link back to its repository.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,

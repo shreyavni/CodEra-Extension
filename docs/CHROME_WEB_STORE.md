@@ -84,7 +84,7 @@ PRIVACY
 CodEra has no developer-operated servers. Your keys and preferences are stored only in Chrome's local extension storage. Reviews are sent to your own local backend at 127.0.0.1:8000, which calls GitHub and the AI provider you selected (or only Ollama locally). See the privacy policy for full details.
 
 OPEN SOURCE
-CodEra is free and open source under the MIT license. Source code, setup guide, and issue tracker: https://github.com/shreyavni/CodEra-Extension
+CodEra is free to use, fork, and share for non-commercial purposes under the CodEra Non-Commercial License (no selling, no claiming it as your own work). Source code, setup guide, and issue tracker: https://github.com/shreyavni/CodEra-Extension
 
 NOTE: The extension is the browser UI for the CodEra backend, which runs locally on your machine. The popup includes a live backend status check and setup command.
 ```

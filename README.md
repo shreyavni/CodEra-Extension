@@ -304,4 +304,6 @@ Compares **Single Prompt**, **RAG Only**, and **Full CodEra (Multi-Agent + Sandb
 
 ## License
 
-MIT — see [`LICENSE`](LICENSE).
+CodEra is free to use, fork, modify, and share for **non-commercial** purposes, provided you keep attribution to the original project. **You may not sell it or claim it as your own work.** See [`LICENSE`](LICENSE) for the full terms.
+
+> Note: because of the non-commercial and attribution restrictions, this is a source-available license rather than an OSI-approved open-source license.
