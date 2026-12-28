@@ -4,9 +4,9 @@ CodEra reviews GitHub Pull Requests with **AST-aware repository context**, a **3
 
 It is **free and bring-your-own-key (BYOK)**: use the hosted HTTPS API with your own free Gemini or Groq key — no localhost, no Python install, no account. You can also self-host the included Docker/FastAPI backend for local development or fully offline Ollama.
 
-**Website & download:** [`docs/index.html`](docs/index.html) (GitHub Pages-ready landing page with a direct **Download extension** button) · live URL after enabling Pages: <https://shreyavni.github.io/CodEra-Extension/>
+**Website & download:** [`docs/index.html`](docs/index.html) — live at <https://shreyavni.github.io/CodEra-Extension/> (GitHub Pages, `main` / `/docs`), with a direct **Download extension** button, self-hosted fonts, responsive layout, and a matching privacy page at <https://shreyavni.github.io/CodEra-Extension/privacy.html>.
 
-> **Hosted API URL:** the extension defaults to `https://shreyavni-codera-backend.onrender.com`, a **Render free web service** defined by [`render.yaml`](render.yaml) (no credit card or paid plan). Render free services sleep after 15 minutes idle and take about a minute to wake, so the first request may be slower. Deploy the blueprint to bring the URL online, or point the extension at your own HTTPS instance via **Custom URL** in the popup — see [Deploying the hosted backend](#deploying-the-hosted-backend).
+> **Hosted API URL:** the extension defaults to `https://shreyavni-codera-backend.onrender.com`, a **Render free web service** defined by [`render.yaml`](render.yaml) (no credit card or paid plan) and already live and verified at `/health`. Render free services sleep after 15 minutes idle and take about a minute to wake, so the first request may be slower. To run your own copy, deploy the blueprint or point the extension at your own HTTPS instance via **Custom URL** in the popup — see [Deploying the hosted backend](#deploying-the-hosted-backend).
 
 ---
 
@@ -98,11 +98,12 @@ extension/             Chrome Manifest V3 extension (hosted BYOK by default; loc
 scripts/
   package_extension.py Validates the extension, builds the zip, updates docs/downloads
 docs/
-  index.html/css/js    Project website (hero, features, how it works, showcase, FAQ, download)
+  index.html/css/js    Project website (hero card deck, features, how it works, showcase, FAQ, download)
+  fonts/              Self-hosted Manrope, Space Grotesk, JetBrains Mono (woff2 + OFL licenses)
   downloads/           Current extension zip served by the website download button
   DPO_COLAB.md         Step-by-step Colab DPO guide
   PRIVACY.md           Privacy policy (Markdown)
-  privacy.html         Standalone privacy policy page (GitHub Pages ready)
+  privacy.html         Standalone privacy policy page styled to match the site (GitHub Pages ready)
   CHROME_WEB_STORE.md  Complete store listing, permission justifications, test plan, checklist
   store/               Store screenshots (1280x800) and promo tile (440x280)
 Dockerfile              Full hosted backend image (python:3.12-slim, port ${PORT:-7860})
@@ -116,7 +117,7 @@ render.yaml             Render free web service Blueprint ($0, no credit card, l
 
 ## Quick start (users — hosted extension)
 
-1. Open the project website ([`docs/index.html`](docs/index.html) locally, or <https://shreyavni.github.io/CodEra-Extension/> once Pages is enabled) and click **Download extension**.
+1. Open the live project website at <https://shreyavni.github.io/CodEra-Extension/> (or [`docs/index.html`](docs/index.html) locally) and click **Download extension**.
 2. Unzip the archive, open `chrome://extensions`, enable **Developer mode**, click **Load unpacked**, and select the unzipped folder (or the `extension/` folder from source).
 3. Click the **CodEra** toolbar icon. On the **Settings** tab:
    - Keep **Backend** set to **Hosted (recommended)** (calls the HTTPS CodEra API — no localhost or Python needed).
@@ -135,7 +136,16 @@ The review panel is isolated in a Shadow DOM, follows GitHub's dark/light theme,
 
 ### Project website
 
-The landing page lives in [`docs/index.html`](docs/index.html) with [`docs/site.css`](docs/site.css) and [`docs/site.js`](docs/site.js). It includes the product story, feature overview, UI showcase, FAQ, privacy link, and a direct **Download extension** button pointing at `docs/downloads/codera-extension-v1.2.0.zip`.
+The landing page lives in [`docs/index.html`](docs/index.html) with [`docs/site.css`](docs/site.css), [`docs/site.js`](docs/site.js), and self-hosted fonts in [`docs/fonts/`](docs/fonts/). It is live at <https://shreyavni.github.io/CodEra-Extension/> (GitHub Pages, `main` / `/docs`), and the privacy policy at [`docs/privacy.html`](docs/privacy.html) shares the same design system.
+
+The site is a zero-build static page with no analytics or third-party CDN requests:
+
+- **Typography:** Manrope for text, Space Grotesk for display headings, and JetBrains Mono for code, self-hosted as `woff2` with their OFL licenses.
+- **Header and navigation:** sticky header with a scroll-progress bar, an animated active-section nav pill, and a mobile menu with animated hamburger lines, Escape/outside-click close, and focus return.
+- **Hero and feature cards:** a staged card deck with auto-rotation, previous/next controls, swipe/pointer support, a progress meter, and a linked feature index; bento cards have a pointer-follow spotlight.
+- **Showcase and FAQ:** accessible screenshot tabs with a lightbox (Escape/focus return), an exclusive FAQ accordion with a sticky two-column desktop layout, and a copy-button for the install command.
+- **Motion and accessibility:** `prefers-reduced-motion` support, visible focus outlines on light and dark surfaces, skip link, balanced/pretty text wrapping, and responsive layouts verified at 390, 768, 1024, and 1440 px.
+- **Download:** the **Download extension** button points at `docs/downloads/codera-extension-v1.2.0.zip`, kept in sync with `extension/` by `scripts/package_extension.py`.
 
 Preview it locally with any static server:
 
@@ -144,7 +154,7 @@ backend\venv312\Scripts\python.exe -m http.server 8080 --directory docs
 # open http://127.0.0.1:8080/
 ```
 
-To publish it, push the repository to GitHub and enable **Pages → Source: Deploy from a branch → `main` / `/docs`**. The site is then available at `https://shreyavni.github.io/CodEra-Extension/` and the download button works there with no extra hosting.
+GitHub Pages is already enabled (**Source: Deploy from a branch → `main` / `/docs`**). To publish updates, commit and push `docs/` to `main`; no extra hosting is needed.
 
 ---
 
@@ -406,7 +416,7 @@ Compares **Single Prompt**, **RAG Only**, and **Full CodEra (Multi-Agent + verif
 ## Notes and limitations
 
 - **Hosted verification is static-only.** The hosted service runs `py_compile`, Ruff diff, and syntax checks; it never executes repository tests. A self-hosted/local backend can additionally run `pytest` in an isolated temp workspace with a separate venv, which is not a full container/VM — do not run untrusted PRs with production secrets available in your environment.
-- **The default hosted URL must be deployed once.** `https://shreyavni-codera-backend.onrender.com` goes live when you apply [`render.yaml`](render.yaml) on Render's free plan (no card); until then users must enter their own HTTPS backend via **Custom URL** or self-host. The extension files and website copy reference this same URL; if your deployment uses a different hostname, update `extension/shared.js`, `extension/manifest.json`, `extension/popup.html`, README/docs/site/tests together, then rebuild the ZIP.
+- **The default hosted URL is live on Render's free plan.** `https://shreyavni-codera-backend.onrender.com` responds at `/health` with `hosted: true`, `verification: "static"`, and `rag: "lexical"`; because it is a free service, it sleeps after 15 minutes idle and can take up to a minute to wake. If you fork or deploy under a different hostname, update `extension/shared.js`, `extension/manifest.json`, `extension/popup.html`, README/docs/site/tests together, then rebuild the ZIP.
 - **Free hosted tier sleeps and is lightweight.** Render free services spin down after 15 minutes of inactivity and wake in about a minute (the popup/extension waits and explains this); the free tier uses lexical repository retrieval instead of Jina/ChromaDB to fit 512 MB RAM, with `/health` reporting `"rag": "lexical"`.
 - **Hosted feedback is ephemeral and single-process.** Free container filesystems reset on spin-down/restart/redeploy; rate limits and the concurrency cap are in-memory per process (set one instance or use external limits when scaling).
 - **Ollama is local-only.** It is hidden in the popup unless the extension is in Local mode (or a localhost Custom URL) and is rejected by the hosted API. Self-hosters can still use Ollama fully offline.
