@@ -220,7 +220,7 @@ When `CODERA_HOSTED_MODE=true`:
 - **BYOK only:** the server ignores `GEMINI_API_KEY` / `GROQ_API_KEY` environment variables and requires `api_key` in each request for Gemini/Groq. Ollama is rejected with HTTP 400.
 - **Per-installation feedback:** `/feedback*` endpoints require a valid `X-Codera-Client-Id` header (8–128 chars, `[A-Za-z0-9._-]`); stats, overview, delete, and DPO export are scoped to that client.
 - **Input limits:** PR URLs must match `https://github.com/<owner>/<repo>/pull/<number>`; request fields have length limits; request bodies over `CODERA_MAX_REQUEST_BYTES` return HTTP 413.
-- **Abuse limits:** per-client sliding-window rate limits for reviews and feedback return HTTP 429 with `Retry-After`; a concurrency semaphore caps simultaneous reviews.
+- **Abuse limits:** sliding-window rate limits for reviews and feedback return HTTP 429 with `Retry-After`; hosted mode enforces them per client **and per source IP**, uses a smaller 15 MB zipball cap, and a concurrency semaphore caps simultaneous reviews.
 - **No secrets persisted or logged:** provider keys and GitHub tokens are only passed in memory to the request; never written to feedback rows, Chroma, or logs. Keep `.env` empty of provider keys in hosted mode and never commit `.env`.
 - `/health` reports `hosted: true`, `providers: ["gemini", "groq"]`, and `verification: "static"`.
 
