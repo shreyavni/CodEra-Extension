@@ -13,7 +13,7 @@ clicking **Submit for review**.
 ## 1. Before you submit
 
 1. **Deploy the hosted backend first.** The extension defaults to the hosted HTTPS API
-   `https://shreyavni-codera-backend.onrender.com` — a **Render free web service** defined by `render.yaml` (no credit
+   `https://shreyavni-codera-backend-nkw7.onrender.com` — a **Render free web service** defined by `render.yaml` (no credit
    card or paid plan; sleeps after 15 minutes idle and wakes in about a minute). Apply the Blueprint in the Render
    Dashboard (see the repository `README.md` → *Deploying the hosted backend*). Confirm
    `<hosted-url>/health` returns `"hosted": true`, `"verification": "static"`, and `"rag": "lexical"`. Hugging Face
@@ -160,7 +160,7 @@ Review GitHub pull requests with AI, display suggested code fixes verified befor
 | --- | --- |
 | `storage` | Stores the user's backend connection choice, random installation ID, provider choice, model override, AI API key, optional GitHub token, review preferences, up to 8 cached PR reviews, and Accept/Reject feedback decisions locally in the browser. |
 | Host permission `https://github.com/*` | Required for the content script that adds the Revlo PR launcher/panel to GitHub pull request pages and reads the current PR URL. |
-| Host permission `https://shreyavni-codera-backend.onrender.com/*` | Required for the MV3 service worker to call the hosted Revlo PR BYOK API for `/health`, `/review`, and `/feedback` (the default backend configured in the extension). |
+| Host permission `https://shreyavni-codera-backend-nkw7.onrender.com/*` | Required for the MV3 service worker to call the hosted Revlo PR BYOK API for `/health`, `/review`, and `/feedback` (the default backend configured in the extension). |
 | Host permission `http://127.0.0.1:8000/*` and `http://localhost:8000/*` | Required for the MV3 service worker to call the user's own locally running Revlo PR backend when they switch the Backend setting to Local. |
 | Optional host permission (requested at runtime for Custom URL) | Only requested if the user chooses **Backend → Custom URL** and enters their own HTTPS self-hosted backend; needed to call that endpoint. Not granted by default. |
 

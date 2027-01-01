@@ -10,7 +10,7 @@ The API endpoint returns the JSONL as content rather than writing a file on the 
 
 ```powershell
 # Hosted API (add your install's client ID header)
-curl -X POST https://shreyavni-codera-backend.onrender.com/feedback/export-dpo `
+curl -X POST https://shreyavni-codera-backend-nkw7.onrender.com/feedback/export-dpo `
   -H "X-Revlo-Client-Id: <your-installation-id>"
 
 # Local/self-hosted backend (no header required in local mode)

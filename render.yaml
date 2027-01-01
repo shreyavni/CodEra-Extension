@@ -1,7 +1,7 @@
 # Free hosted backend blueprint for Render (no credit card, no paid plan).
 #
 # In the Render Dashboard: New > Blueprint > select this repository.
-# Render creates https://shreyavni-codera-backend.onrender.com on the free plan.
+# Render service: https://shreyavni-codera-backend-nkw7.onrender.com (free plan).
 #
 # Free-plan notes:
 # - Spins down after 15 minutes without traffic; first request may take ~1 minute to wake.
@@ -12,7 +12,7 @@
 #   suspends free services for the rest of the month instead of billing overages.
 services:
   - type: web
-    name: shreyavni-codera-backend
+    name: shreyavni-codera-backend-nkw7
     runtime: python
     plan: free
     region: oregon

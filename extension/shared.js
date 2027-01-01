@@ -5,7 +5,7 @@
 (function (global) {
   "use strict";
 
-  const DEFAULT_HOSTED_API_BASE = "https://shreyavni-codera-backend.onrender.com";
+  const DEFAULT_HOSTED_API_BASE = "https://shreyavni-codera-backend-nkw7.onrender.com";
   const LOCAL_API_BASE = "http://127.0.0.1:8000";
 
   function normalizeApiBase(value) {

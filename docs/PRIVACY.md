@@ -24,7 +24,7 @@ This data stays in your Chrome profile until you clear it or uninstall the exten
 
 ## 2. Data sent to the Revlo PR backend
 
-When you start a review, the extension sends the pull request URL, your saved settings (provider, API key, model, optional GitHub token, posting and style flags), and your anonymous installation ID over HTTPS to the configured backend. The default hosted API is `https://shreyavni-codera-backend.onrender.com`.
+When you start a review, the extension sends the pull request URL, your saved settings (provider, API key, model, optional GitHub token, posting and style flags), and your anonymous installation ID over HTTPS to the configured backend. The default hosted API is `https://shreyavni-codera-backend-nkw7.onrender.com`.
 
 The backend then:
 
