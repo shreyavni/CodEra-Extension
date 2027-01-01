@@ -86,6 +86,15 @@ def rate_window_seconds() -> int:
     return env_int("REVLO_RATE_LIMIT_WINDOW_SECONDS", 300, minimum=1)
 
 
+def rate_limit_ip_multiplier() -> int:
+    """Multiplier for the shared per-IP bucket in hosted mode.
+
+    A single public IP (office/college NAT, CGNAT) can legitimately host several
+    extension installs, so the shared per-IP cap is higher than the per-client cap.
+    """
+    return env_int("REVLO_RATE_LIMIT_IP_MULTIPLIER", 3, minimum=1)
+
+
 _ACTIVE_REVIEWS = 0
 _REVIEW_SLOT_LOCK = threading.Lock()
 

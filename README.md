@@ -133,6 +133,8 @@ Key environment variables (see `.env.example` for full list):
 | :--- | :--- | :--- |
 | `REVLO_HOSTED_MODE` | `false` (`true` in Docker/Render) | Enforces BYOK keys, `X-Revlo-Client-Id`, static-only verification, and disables Ollama |
 | `REVLO_LIGHTWEIGHT_MODE` | `false` (`true` in `render.yaml`) | Skips ONNX/Jina/ChromaDB and uses lexical retrieval for 512 MB instances |
+| `REVLO_RATE_LIMIT_REVIEWS` / `REVLO_RATE_LIMIT_WINDOW_SECONDS` | `20` / `300` | Per-client review quota per window (failed validation does not count) |
+| `REVLO_RATE_LIMIT_IP_MULTIPLIER` | `3` | Hosted per-IP cap is this multiple of the per-client cap, so shared NATs are not locked out |
 | `GEMINI_API_KEY` / `GROQ_API_KEY` | empty | Optional local/CLI fallback keys (ignored in hosted mode) |
 | `OLLAMA_BASE_URL` | `http://127.0.0.1:11434` | Local Ollama endpoint (local/self-hosted mode only) |
 | `GITHUB_TOKEN` | empty | Optional CLI/workflow token for private repos and posting reviews |

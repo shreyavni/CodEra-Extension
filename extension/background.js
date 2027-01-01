@@ -102,6 +102,19 @@ function configError(error, config) {
   return wrapped;
 }
 
+function parseRetryAfter(value) {
+  if (!value) return 0;
+  const trimmed = String(value).trim();
+  const seconds = Number(trimmed);
+  if (Number.isFinite(seconds) && seconds > 0) return Math.ceil(seconds);
+  const target = Date.parse(trimmed);
+  if (Number.isFinite(target)) {
+    const delta = Math.ceil((target - Date.now()) / 1000);
+    return delta > 0 ? delta : 0;
+  }
+  return 0;
+}
+
 function startKeepAlive() {
   // MV3 workers can be suspended while waiting on a long request. Periodic
   // extension API calls keep the worker alive during a free-tier cold start.
@@ -172,7 +185,10 @@ async function requestJson(path, { method = "GET", body, timeoutMs = 20000, sign
     if (!response.ok) {
       let detail = data && (data.detail || data.message);
       if (detail && typeof detail !== "string") detail = JSON.stringify(detail);
-      throw new Error(detail || `Revlo PR backend error (HTTP ${response.status}).`);
+      const error = new Error(detail || `Revlo PR backend error (HTTP ${response.status}).`);
+      error.status = response.status;
+      error.retryAfter = parseRetryAfter(response.headers.get("Retry-After"));
+      throw error;
     }
     if (data === null) {
       throw new Error("The Revlo PR backend returned an unexpected response.");
@@ -194,6 +210,8 @@ function responseFromError(error) {
   return {
     ok: false,
     error: config ? friendlyError(new Error(message), config) : message,
+    status: Number(error && error.status) || 0,
+    retryAfter: Number(error && error.retryAfter) || 0,
     config,
   };
 }
@@ -300,6 +318,8 @@ chrome.runtime.onConnect.addListener((port) => {
             type: "result",
             ok: false,
             error: (error && error.message) || "Review failed.",
+            status: Number(error && error.status) || 0,
+            retryAfter: Number(error && error.retryAfter) || 0,
           });
         } catch {
           /* content script went away */

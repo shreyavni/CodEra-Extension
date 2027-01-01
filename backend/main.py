@@ -35,6 +35,7 @@ from http_safety import (  # noqa: E402
     feedback_rate_limit,
     max_concurrent_reviews,
     max_request_bytes,
+    rate_limit_ip_multiplier,
     rate_window_seconds,
     redact_secrets,
     review_rate_limit,
@@ -91,6 +92,7 @@ _max_concurrent_reviews = max_concurrent_reviews
 _review_rate_limit = review_rate_limit
 _feedback_rate_limit = feedback_rate_limit
 _rate_window_seconds = rate_window_seconds
+_rate_limit_ip_multiplier = rate_limit_ip_multiplier
 _client_ip = client_ip
 _redact_secrets = redact_secrets
 
@@ -133,28 +135,18 @@ def _client_id(request: Request) -> str:
 
 
 def _raise_rate_limited(retry_after: int) -> None:
+    wait_seconds = max(1, int(retry_after))
+    unit = "second" if wait_seconds == 1 else "seconds"
     raise HTTPException(
         status_code=429,
-        detail="Rate limit exceeded. Please wait and try again.",
-        headers={"Retry-After": str(retry_after)},
+        detail=f"Rate limit exceeded. Please wait {wait_seconds} {unit} and try again.",
+        headers={"Retry-After": str(wait_seconds)},
     )
 
 
 def _enforce_rate_limit(bucket: str, client_id: str, request: Request | None = None) -> None:
     limit = _review_rate_limit() if bucket == "review" else _feedback_rate_limit()
     window_seconds = _rate_window_seconds()
-    if hosted_mode() and request is not None:
-        # Client IDs are self-generated, so hosted mode also limits by source IP.
-        client_ip = _client_ip(request)
-        if client_ip:
-            allowed, retry_after = _RATE_LIMITER.check(
-                f"ip-{bucket}",
-                client_ip,
-                limit,
-                window_seconds,
-            )
-            if not allowed:
-                _raise_rate_limited(retry_after)
     allowed, retry_after = _RATE_LIMITER.check(
         bucket,
         client_id,
@@ -163,6 +155,20 @@ def _enforce_rate_limit(bucket: str, client_id: str, request: Request | None = N
     )
     if not allowed:
         _raise_rate_limited(retry_after)
+    if hosted_mode() and request is not None:
+        # Client IDs are self-generated, so hosted mode also limits by source IP.
+        # The per-IP cap is intentionally higher so shared NATs are not locked out.
+        client_ip = _client_ip(request)
+        if client_ip:
+            ip_limit = limit * _rate_limit_ip_multiplier() if limit > 0 else 0
+            allowed, retry_after = _RATE_LIMITER.check(
+                f"ip-{bucket}",
+                client_ip,
+                ip_limit,
+                window_seconds,
+            )
+            if not allowed:
+                _raise_rate_limited(retry_after)
 
 
 @contextmanager
@@ -256,7 +262,6 @@ def review_pr(req: ReviewRequest, request: Request):
     started_at = time.perf_counter()
     client_id = _client_id(request)
     pr_url = _validate_pr_url(req.pr_url)
-    _enforce_rate_limit("review", client_id, request)
     api_key = _resolve_api_key(req)
     secrets = (req.api_key, req.gemini_api_key, req.github_token, api_key)
     # Fail fast before spending LLM tokens if posting was requested without a token.
@@ -265,6 +270,9 @@ def review_pr(req: ReviewRequest, request: Request):
             status_code=400,
             detail="github_token is required when post_to_github is true.",
         )
+    # Only count requests that passed cheap validation so misconfigured attempts
+    # (missing API key or GitHub token) do not consume the user's review quota.
+    _enforce_rate_limit("review", client_id, request)
 
     with _review_slot():
         try:

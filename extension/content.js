@@ -45,6 +45,8 @@
     loadingStepIndex: 0,
     loadingTimer: null,
     loadingStepTimer: null,
+    retryAt: 0,
+    retryTimer: null,
   };
 
   let host = null;
@@ -157,8 +159,14 @@
       if (!message || message.type !== "result" || settled) return;
       settled = true;
       cleanup();
-      if (message.ok) resolvePromise(message.data);
-      else rejectPromise(new Error(message.error || "Review failed."));
+      if (message.ok) {
+        resolvePromise(message.data);
+      } else {
+        const error = new Error(message.error || "Review failed.");
+        if (message.status) error.status = Number(message.status) || 0;
+        if (message.retryAfter) error.retryAfter = Number(message.retryAfter) || 0;
+        rejectPromise(error);
+      }
       try {
         port.disconnect();
       } catch {
@@ -275,6 +283,14 @@
     const minutes = Math.floor(ms / 60000);
     const seconds = Math.round((ms % 60000) / 1000);
     return `${minutes}m ${seconds}s`;
+  }
+
+  function formatRetryWait(ms) {
+    const totalSeconds = Math.max(1, Math.ceil(ms / 1000));
+    const minutes = Math.floor(totalSeconds / 60);
+    const seconds = totalSeconds % 60;
+    if (minutes > 0) return `${minutes}m ${String(seconds).padStart(2, "0")}s`;
+    return `${seconds}s`;
   }
 
   function formatRelativeTime(timestamp) {
@@ -561,6 +577,52 @@
   }
 
   /* ---------------------------------------------------------------- */
+  /* Rate-limit retry countdown                                        */
+  /* ---------------------------------------------------------------- */
+
+  function clearRetryWait() {
+    if (state.retryTimer) clearInterval(state.retryTimer);
+    state.retryTimer = null;
+    state.retryAt = 0;
+  }
+
+  function updateRetryButton() {
+    if (!els.retryBtn) return;
+    const remaining = state.retryAt ? state.retryAt - Date.now() : 0;
+    if (remaining > 0) {
+      els.retryBtn.disabled = true;
+      els.retryBtn.textContent = `Try again in ${formatRetryWait(remaining)}`;
+    } else {
+      els.retryBtn.disabled = false;
+      els.retryBtn.textContent = "Try again";
+    }
+  }
+
+  function startRetryTicker() {
+    if (state.retryTimer) return;
+    state.retryTimer = setInterval(() => {
+      if (state.status !== "error" || !state.retryAt) {
+        clearRetryWait();
+        return;
+      }
+      const remaining = state.retryAt - Date.now();
+      if (remaining <= 0) {
+        clearRetryWait();
+        state.error = "Rate limit cleared. You can try again now.";
+        if (els.errorMessage) els.errorMessage.textContent = state.error;
+        updateRetryButton();
+        return;
+      }
+      if (els.errorMessage) {
+        els.errorMessage.textContent = `Rate limit exceeded. Please try again in ${formatRetryWait(
+          remaining
+        )}.`;
+      }
+      updateRetryButton();
+    }, 1000);
+  }
+
+  /* ---------------------------------------------------------------- */
   /* Review lifecycle                                                  */
   /* ---------------------------------------------------------------- */
 
@@ -589,6 +651,7 @@
     state.result = null;
     state.cached = false;
     cancelActiveReview();
+    clearRetryWait();
     state.status = "error";
     state.error = message;
     const hasCache = Boolean(state.cachedReview);
@@ -601,6 +664,11 @@
     const info = state.prInfo || getPrInfo();
     if (!info) return;
     if (state.prInfo && state.prInfo.url !== info.url) return;
+    if (state.retryAt && state.retryAt > Date.now()) {
+      if (state.panelOpen) render();
+      else openPanel();
+      return;
+    }
 
     let settings;
     try {
@@ -644,6 +712,7 @@
       return;
     }
 
+    clearRetryWait();
     cancelActiveReview();
     const token = ++state.reviewToken;
     state.status = "loading";
@@ -721,8 +790,16 @@
       stopLoadingTimers();
       const message = (error && error.message) || "Review failed.";
       if (message === "Review cancelled.") return;
+      clearRetryWait();
+      const status = Number(error && error.status) || 0;
+      const retryAfter = status === 429 ? Math.ceil(Number(error && error.retryAfter) || 0) : 0;
       state.status = "error";
-      state.error = message;
+      if (retryAfter > 0) {
+        state.retryAt = Date.now() + retryAfter * 1000;
+        state.error = "Rate limit exceeded. Please wait a moment and try again.";
+      } else {
+        state.error = message;
+      }
       state.result = null;
       state.cached = false;
       setLauncher("Retry review", false, Boolean(state.cachedReview));
@@ -760,6 +837,7 @@
   function handleCancelClick() {
     const hasCache = Boolean(state.cachedReview);
     cancelActiveReview();
+    clearRetryWait();
     state.status = "idle";
     state.result = null;
     state.error = "";
@@ -783,7 +861,16 @@
     els.panelSub.textContent = prLabel();
 
     if (state.status === "error") {
-      els.errorMessage.textContent = state.error || "Something went wrong.";
+      const remaining = state.retryAt ? state.retryAt - Date.now() : 0;
+      if (remaining > 0) {
+        els.errorMessage.textContent = `Rate limit exceeded. Please try again in ${formatRetryWait(
+          remaining
+        )}.`;
+        startRetryTicker();
+      } else {
+        els.errorMessage.textContent = state.error || "Something went wrong.";
+      }
+      updateRetryButton();
     } else if (state.status === "result" && state.result) {
       renderResult();
     }
@@ -1210,6 +1297,7 @@
       host.setAttribute("data-hidden", "true");
       if (state.prUrl !== "" || state.status === "loading") {
         cancelActiveReview();
+        clearRetryWait();
         state.prUrl = "";
         state.prInfo = null;
         state.status = "idle";
@@ -1227,6 +1315,7 @@
     if (state.prUrl === url) return;
 
     cancelActiveReview();
+    clearRetryWait();
     state.prUrl = url;
     state.prInfo = info;
     state.status = "idle";

@@ -36,11 +36,13 @@ services:
       - key: REVLO_MAX_REQUEST_BYTES
         value: "1000000"
       - key: REVLO_RATE_LIMIT_REVIEWS
-        value: "10"
+        value: "20"
       - key: REVLO_RATE_LIMIT_FEEDBACK
         value: "60"
       - key: REVLO_RATE_LIMIT_WINDOW_SECONDS
         value: "300"
+      - key: REVLO_RATE_LIMIT_IP_MULTIPLIER
+        value: "3"
       - key: CHROMA_PERSIST_DIR
         value: /tmp/chroma
       - key: FEEDBACK_LOG_PATH

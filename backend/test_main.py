@@ -437,6 +437,7 @@ class ApiTests(unittest.TestCase):
                     "FEEDBACK_LOG_PATH": str(path),
                     "REVLO_RATE_LIMIT_FEEDBACK": "1",
                     "REVLO_RATE_LIMIT_WINDOW_SECONDS": "60",
+                    "REVLO_RATE_LIMIT_IP_MULTIPLIER": "1",
                 },
             ):
                 first = self.client.post(
@@ -465,7 +466,113 @@ class ApiTests(unittest.TestCase):
                 )
         self.assertEqual(first.status_code, 200)
         self.assertEqual(second.status_code, 429)
+        self.assertIn("Retry-After", second.headers)
+        self.assertIn("seconds", second.json()["detail"])
         self.assertEqual(other_ip.status_code, 200)
+
+    def test_hosted_ip_rate_limit_allows_multiple_clients_behind_shared_nat(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "preferences.jsonl"
+            payload = {
+                "pr_url": "https://github.com/a/b/pull/1",
+                "filename": "app.py",
+                "line": 1,
+                "decision": "accepted",
+                "comment": "Good catch",
+            }
+            with patch.dict(
+                os.environ,
+                {
+                    "REVLO_HOSTED_MODE": "true",
+                    "FEEDBACK_LOG_PATH": str(path),
+                    "REVLO_RATE_LIMIT_FEEDBACK": "1",
+                    "REVLO_RATE_LIMIT_WINDOW_SECONDS": "60",
+                    "REVLO_RATE_LIMIT_IP_MULTIPLIER": "2",
+                },
+            ):
+                first = self.client.post(
+                    "/feedback",
+                    headers={
+                        "X-Revlo-Client-Id": "shared-nat-one",
+                        "X-Forwarded-For": "198.51.100.7",
+                    },
+                    json=payload,
+                )
+                second = self.client.post(
+                    "/feedback",
+                    headers={
+                        "X-Revlo-Client-Id": "shared-nat-two",
+                        "X-Forwarded-For": "198.51.100.7",
+                    },
+                    json={**payload, "line": 2, "comment": "Second finding"},
+                )
+                third = self.client.post(
+                    "/feedback",
+                    headers={
+                        "X-Revlo-Client-Id": "shared-nat-three",
+                        "X-Forwarded-For": "198.51.100.7",
+                    },
+                    json={**payload, "line": 3, "comment": "Third finding"},
+                )
+                same_client = self.client.post(
+                    "/feedback",
+                    headers={
+                        "X-Revlo-Client-Id": "shared-nat-one",
+                        "X-Forwarded-For": "198.51.100.7",
+                    },
+                    json={**payload, "line": 4, "comment": "Fourth finding"},
+                )
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(second.status_code, 200)
+        self.assertEqual(third.status_code, 429)
+        self.assertEqual(same_client.status_code, 429)
+
+    def test_failed_review_validation_does_not_consume_rate_limit(self):
+        with (
+            patch.dict(
+                os.environ,
+                {
+                    "REVLO_HOSTED_MODE": "true",
+                    "REVLO_RATE_LIMIT_REVIEWS": "1",
+                    "REVLO_RATE_LIMIT_WINDOW_SECONDS": "300",
+                    "REVLO_RATE_LIMIT_IP_MULTIPLIER": "1",
+                },
+            ),
+            patch.object(main, "fetch_pr_data", return_value=self._empty_pr_data()),
+            patch.object(main, "run_full_review_pipeline", return_value=[]),
+        ):
+            headers = {
+                "X-Revlo-Client-Id": "client-validation-quota",
+                "X-Forwarded-For": "198.51.100.20",
+            }
+            payload = {
+                "pr_url": "https://github.com/owner/repo/pull/1",
+                "provider": "gemini",
+            }
+            for _ in range(3):
+                missing_key = self.client.post("/review", headers=headers, json=payload)
+                self.assertEqual(missing_key.status_code, 400)
+            missing_token = self.client.post(
+                "/review",
+                headers=headers,
+                json={**payload, "api_key": "user-key", "post_to_github": True},
+            )
+            self.assertEqual(missing_token.status_code, 400)
+            valid = self.client.post(
+                "/review",
+                headers=headers,
+                json={**payload, "api_key": "user-key"},
+            )
+            blocked = self.client.post(
+                "/review",
+                headers=headers,
+                json={**payload, "api_key": "user-key"},
+            )
+        self.assertEqual(valid.status_code, 200)
+        self.assertEqual(blocked.status_code, 429)
+        self.assertIn("Retry-After", blocked.headers)
+        retry_after = blocked.headers["Retry-After"]
+        self.assertIn(f"wait {retry_after} seconds", blocked.json()["detail"])
 
     def test_concurrent_review_limit_returns_429(self):
         with (

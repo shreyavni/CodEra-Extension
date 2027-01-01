@@ -187,6 +187,10 @@ class ExtensionPackageTests(unittest.TestCase):
         self.assertIn("apiKeys", content_js)
         self.assertIn("keys sent per request", content_js)
         self.assertIn("Provider keys never stored by Revlo PR", content_js)
+        self.assertIn("Retry-After", background_js)
+        self.assertIn("retryAfter", background_js)
+        self.assertIn("retryAfter", content_js)
+        self.assertIn("Try again in ", content_js)
         self.assertNotIn("Local backend · 127.0.0.1:8000", content_js)
         self.assertNotIn("Is it still running?", content_js)
 
