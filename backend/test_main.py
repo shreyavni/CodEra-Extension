@@ -52,6 +52,8 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(body["verification"], "static")
         self.assertEqual(body["version"], "1.2.0")
         self.assertEqual(body["rag"], "vector")
+        self.assertIsInstance(body["active_reviews"], int)
+        self.assertGreaterEqual(body["max_concurrent_reviews"], 1)
 
     def test_health_reports_lexical_rag_in_lightweight_mode(self):
         with patch.dict(
@@ -583,6 +585,9 @@ class ApiTests(unittest.TestCase):
         ):
             pass
         self.assertEqual(caught.exception.status_code, 429)
+        self.assertEqual(caught.exception.headers["Retry-After"], "20")
+        self.assertIn("busy", caught.exception.detail)
+        self.assertIn("20 seconds", caught.exception.detail)
 
     def test_hosted_feedback_and_dpo_are_isolated_per_client(self):
         payload = {

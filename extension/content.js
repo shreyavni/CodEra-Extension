@@ -47,6 +47,7 @@
     loadingStepTimer: null,
     retryAt: 0,
     retryTimer: null,
+    retryKind: "",
   };
 
   let host = null;
@@ -584,6 +585,15 @@
     if (state.retryTimer) clearInterval(state.retryTimer);
     state.retryTimer = null;
     state.retryAt = 0;
+    state.retryKind = "";
+  }
+
+  function retryErrorMessage(remainingMs) {
+    const wait = formatRetryWait(remainingMs);
+    if (state.retryKind === "busy") {
+      return `The review service is busy right now. Please try again in ${wait}.`;
+    }
+    return `Rate limit exceeded. Please try again in ${wait}.`;
   }
 
   function updateRetryButton() {
@@ -607,16 +617,18 @@
       }
       const remaining = state.retryAt - Date.now();
       if (remaining <= 0) {
+        const kind = state.retryKind;
         clearRetryWait();
-        state.error = "Rate limit cleared. You can try again now.";
+        state.error =
+          kind === "busy"
+            ? "The review service is free now. You can try again."
+            : "Rate limit cleared. You can try again now.";
         if (els.errorMessage) els.errorMessage.textContent = state.error;
         updateRetryButton();
         return;
       }
       if (els.errorMessage) {
-        els.errorMessage.textContent = `Rate limit exceeded. Please try again in ${formatRetryWait(
-          remaining
-        )}.`;
+        els.errorMessage.textContent = retryErrorMessage(remaining);
       }
       updateRetryButton();
     }, 1000);
@@ -716,6 +728,7 @@
     cancelActiveReview();
     const token = ++state.reviewToken;
     state.status = "loading";
+    state.retryKind = "";
     state.error = "";
     state.cached = false;
     state.result = null;
@@ -796,7 +809,11 @@
       state.status = "error";
       if (retryAfter > 0) {
         state.retryAt = Date.now() + retryAfter * 1000;
-        state.error = "Rate limit exceeded. Please wait a moment and try again.";
+        state.retryKind = /busy/i.test(message) ? "busy" : "rate";
+        state.error =
+          state.retryKind === "busy"
+            ? "The review service is busy right now. Please try again shortly."
+            : "Rate limit exceeded. Please wait a moment and try again.";
       } else {
         state.error = message;
       }
@@ -863,9 +880,7 @@
     if (state.status === "error") {
       const remaining = state.retryAt ? state.retryAt - Date.now() : 0;
       if (remaining > 0) {
-        els.errorMessage.textContent = `Rate limit exceeded. Please try again in ${formatRetryWait(
-          remaining
-        )}.`;
+        els.errorMessage.textContent = retryErrorMessage(remaining);
         startRetryTicker();
       } else {
         els.errorMessage.textContent = state.error || "Something went wrong.";

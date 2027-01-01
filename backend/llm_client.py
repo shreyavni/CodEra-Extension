@@ -25,6 +25,8 @@ DEFAULT_MODELS = {
 SUPPORTED_PROVIDERS = tuple(DEFAULT_MODELS)
 
 DEFAULT_HEADERS = {"User-Agent": "Revlo PR-PR-Reviewer/1.0"}
+GEMINI_TIMEOUT_MS = int(os.getenv("GEMINI_TIMEOUT_MS", "90000"))
+DEFAULT_REVIEW_TIMEOUT_SECONDS = 480.0
 
 # Compatibility aliases for callers and tests that reach into llm_client.
 _redact_secret = redact_secret
@@ -60,6 +62,18 @@ class StructuredLLM:
                 self.models = [model]
         else:
             self.models = defaults
+        try:
+            timeout_seconds = float(
+                os.getenv("REVLO_REVIEW_TIMEOUT_SECONDS", str(DEFAULT_REVIEW_TIMEOUT_SECONDS))
+            )
+        except (TypeError, ValueError):
+            timeout_seconds = DEFAULT_REVIEW_TIMEOUT_SECONDS
+        self.review_timeout_seconds = max(0.0, timeout_seconds)
+        self.deadline = (
+            time.monotonic() + self.review_timeout_seconds
+            if self.review_timeout_seconds > 0
+            else None
+        )
         self._gemini_client = None
 
     def _default_base_url(self) -> str:
@@ -74,7 +88,10 @@ class StructuredLLM:
         from google.genai import types
 
         if self._gemini_client is None:
-            self._gemini_client = genai.Client(api_key=self.api_key)
+            self._gemini_client = genai.Client(
+                api_key=self.api_key,
+                http_options=types.HttpOptions(timeout=GEMINI_TIMEOUT_MS),
+            )
         response = self._gemini_client.models.generate_content(
             model=model_name,
             contents=prompt,
@@ -146,6 +163,11 @@ class StructuredLLM:
     def generate_comments(self, prompt: str, response_model: Any) -> list[dict]:
         last_error: Exception | None = None
         for attempt, model_name in enumerate(self.models):
+            if self.deadline is not None and time.monotonic() >= self.deadline:
+                raise LLMError(
+                    "Review exceeded the time limit of "
+                    f"{int(self.review_timeout_seconds)} seconds. Try again or use a smaller PR."
+                )
             try:
                 text = self._call_model(model_name, prompt, response_model)
                 comments = parse_comments_response(text, response_model)

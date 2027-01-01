@@ -126,6 +126,29 @@ class StructuredLLMTests(unittest.TestCase):
         self.assertEqual(post.call_count, 2)
         sleep.assert_called_once()
 
+    @patch("google.genai.Client")
+    def test_gemini_client_sets_explicit_request_timeout(self, client_cls):
+        fake_response = Mock()
+        fake_response.text = "{}"
+        client_cls.return_value.models.generate_content.return_value = fake_response
+        client = llm_client.StructuredLLM(
+            provider="gemini", api_key="test", model="gemini-test"
+        )
+        result = client._call_gemini("gemini-test", "prompt", AgentResponse)
+        self.assertEqual(result, "{}")
+        _, kwargs = client_cls.call_args
+        self.assertEqual(kwargs["http_options"].timeout, llm_client.GEMINI_TIMEOUT_MS)
+
+    @patch("llm_client.httpx.post")
+    def test_review_deadline_stops_further_model_fallbacks(self, post):
+        client = llm_client.StructuredLLM(provider="groq", api_key="test", model="m1")
+        client.models = ["m1", "m2"]
+        client.deadline = 0.0
+        with self.assertRaises(llm_client.LLMError) as caught:
+            client.generate_comments("review", AgentResponse)
+        self.assertIn("time limit", str(caught.exception))
+        post.assert_not_called()
+
     @patch("llm_client.httpx.post")
     def test_auth_error_is_not_retried(self, post):
         post.side_effect = RuntimeError("401 invalid api key")

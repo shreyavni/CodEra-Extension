@@ -123,6 +123,12 @@ class ReviewLimitExceeded(Exception):
     """Raised when the concurrent review cap is reached."""
 
 
+def active_reviews() -> int:
+    """Number of review pipelines currently holding a concurrency slot."""
+    with _REVIEW_SLOT_LOCK:
+        return _ACTIVE_REVIEWS
+
+
 def client_ip(request: Any) -> str:
     """Best-effort source IP for hosted rate limiting (trusts proxy XFF first hop)."""
     if request is None:

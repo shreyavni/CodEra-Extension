@@ -31,6 +31,7 @@ from github_client import fetch_pr_data, post_pr_review  # noqa: E402
 from http_safety import (  # noqa: E402
     ReviewLimitExceeded,
     SlidingWindowLimiter,
+    active_reviews,
     client_ip,
     feedback_rate_limit,
     max_concurrent_reviews,
@@ -93,8 +94,11 @@ _review_rate_limit = review_rate_limit
 _feedback_rate_limit = feedback_rate_limit
 _rate_window_seconds = rate_window_seconds
 _rate_limit_ip_multiplier = rate_limit_ip_multiplier
+_active_reviews = active_reviews
 _client_ip = client_ip
 _redact_secrets = redact_secrets
+
+BUSY_RETRY_AFTER_SECONDS = 20
 
 
 @app.middleware("http")
@@ -180,7 +184,11 @@ def _review_slot():
     except ReviewLimitExceeded as exc:
         raise HTTPException(
             status_code=429,
-            detail="The review service is busy right now. Please try again shortly.",
+            detail=(
+                "The review service is busy right now. "
+                f"Please try again in about {BUSY_RETRY_AFTER_SECONDS} seconds."
+            ),
+            headers={"Retry-After": str(BUSY_RETRY_AFTER_SECONDS)},
         ) from exc
     try:
         yield
@@ -254,6 +262,8 @@ def health_check():
         "hosted": hosted,
         "verification": "static" if hosted else "sandbox",
         "rag": "lexical" if lightweight_mode() else "vector",
+        "active_reviews": active_reviews(),
+        "max_concurrent_reviews": max_concurrent_reviews(),
     }
 
 

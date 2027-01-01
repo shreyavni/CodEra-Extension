@@ -135,6 +135,8 @@ Key environment variables (see `.env.example` for full list):
 | `REVLO_LIGHTWEIGHT_MODE` | `false` (`true` in `render.yaml`) | Skips ONNX/Jina/ChromaDB and uses lexical retrieval for 512 MB instances |
 | `REVLO_RATE_LIMIT_REVIEWS` / `REVLO_RATE_LIMIT_WINDOW_SECONDS` | `20` / `300` | Per-client review quota per window (failed validation does not count) |
 | `REVLO_RATE_LIMIT_IP_MULTIPLIER` | `3` | Hosted per-IP cap is this multiple of the per-client cap, so shared NATs are not locked out |
+| `REVLO_MAX_CONCURRENT_REVIEWS` | `4` (`2` in `render.yaml`) | Max simultaneous review pipelines per backend process |
+| `REVLO_REVIEW_TIMEOUT_SECONDS` | `480` | Hard per-review LLM time limit so a stuck provider call cannot hold a concurrency slot indefinitely |
 | `GEMINI_API_KEY` / `GROQ_API_KEY` | empty | Optional local/CLI fallback keys (ignored in hosted mode) |
 | `OLLAMA_BASE_URL` | `http://127.0.0.1:11434` | Local Ollama endpoint (local/self-hosted mode only) |
 | `GITHUB_TOKEN` | empty | Optional CLI/workflow token for private repos and posting reviews |

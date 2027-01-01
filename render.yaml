@@ -30,7 +30,9 @@ services:
       - key: REVLO_ALLOWED_ORIGINS
         value: "*"
       - key: REVLO_MAX_CONCURRENT_REVIEWS
-        value: "1"
+        value: "2"
+      - key: REVLO_REVIEW_TIMEOUT_SECONDS
+        value: "480"
       - key: REVLO_MAX_ARCHIVE_MB
         value: "10"
       - key: REVLO_MAX_REQUEST_BYTES
