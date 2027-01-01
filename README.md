@@ -14,7 +14,8 @@ It is **free and bring-your-own-key (BYOK)**: use the Chrome extension with your
 
 | Extension Settings (BYOK & Backend) | Closed-Loop DPO Feedback & Export |
 | :--- | :--- |
-|  |  |
+| <img src="./docs/store/screenshot-2-settings-1280x800.png" alt="Revlo PR settings popup" width="100%" /> | <img src="./docs/store/screenshot-3-feedback-1280x800.png" alt="Revlo PR Accept/Reject DPO feedback state" width="100%" /> |
+
 
 ## How it works
 
