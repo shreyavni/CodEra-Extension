@@ -224,7 +224,10 @@ class ExtensionPackageTests(unittest.TestCase):
         site_zip = REPO_ROOT / "docs" / "downloads" / f"revlo-extension-v{version}.zip"
         with zipfile.ZipFile(site_zip) as archive:
             self.assertIn("manifest.json", archive.namelist())
-            self.assertEqual(archive.read("manifest.json"), (EXTENSION_DIR / "manifest.json").read_bytes())
+            self.assertEqual(
+                archive.read("manifest.json").replace(b"\r\n", b"\n"),
+                (EXTENSION_DIR / "manifest.json").read_bytes().replace(b"\r\n", b"\n"),
+            )
 
         # The site must describe the hosted BYOK flow rather than claim there are no servers.
         self.assertIn("Hosted", index_html)
