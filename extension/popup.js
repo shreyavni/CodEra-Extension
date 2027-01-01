@@ -1,4 +1,4 @@
-const { DEFAULT_HOSTED_API_BASE, LOCAL_API_BASE, normalizeApiBase } = globalThis.RevloShared;
+const { LOCAL_API_BASE, SETUP_GUIDE_URL, normalizeApiBase } = globalThis.RevloShared;
 
 const PROVIDERS = {
   gemini: {
@@ -86,8 +86,8 @@ let statusTimer = null;
 let healthSequence = 0;
 let activeTab = "settings";
 let feedbackController = null;
-let backendMode = "hosted";
-let backendApiBase = DEFAULT_HOSTED_API_BASE;
+let backendMode = "custom";
+let backendApiBase = "";
 
 /* ---------------------------------------------------------------- */
 /* Storage helpers                                                   */
@@ -170,17 +170,14 @@ feedbackController = globalThis.RevloPopupFeedback.createFeedbackController({
 /* ---------------------------------------------------------------- */
 
 function resolveStoredApiConfig(data) {
-  const mode = ["hosted", "local", "custom"].includes(data.apiBaseMode)
-    ? data.apiBaseMode
-    : "hosted";
-  if (mode === "local") {
+  if (data.apiBaseMode === "local") {
     return { mode: "local", apiBase: LOCAL_API_BASE };
   }
-  if (mode === "custom") {
+  if (data.apiBaseMode === "custom") {
     const custom = normalizeApiBase(data.apiBaseCustom);
     if (custom) return { mode: "custom", apiBase: custom };
   }
-  return { mode: "hosted", apiBase: DEFAULT_HOSTED_API_BASE };
+  return { mode: "custom", apiBase: "" };
 }
 
 function requestHostPermission(origin) {
@@ -202,29 +199,24 @@ function requestHostPermission(origin) {
 }
 
 function updateApiDocsLink() {
-  const base =
-    backendApiBase ||
-    (apiBaseModeSelect.value === "local" ? LOCAL_API_BASE : DEFAULT_HOSTED_API_BASE);
-  apiDocsLink.href = `${base}/docs`;
+  const base = backendApiBase || previewApiBase();
+  apiDocsLink.href = base ? `${base}/docs` : SETUP_GUIDE_URL;
+  apiDocsLink.textContent = base ? "API docs" : "Backend setup guide";
 }
 
 function updateBackendUi() {
-  const mode = apiBaseModeSelect.value;
+  const mode = apiBaseModeSelect.value === "local" ? "local" : "custom";
   backendMode = mode;
   customApiBaseField.hidden = mode !== "custom";
 
   if (mode === "local") {
     backendApiBase = LOCAL_API_BASE;
     apiBaseHint.textContent =
-      "Requires the open-source Python backend running on your machine at 127.0.0.1:8000.";
-  } else if (mode === "custom") {
+      "Uses the open-source Revlo PR backend running on your machine at 127.0.0.1:8000. Start it locally and save; Ollama is available in this mode.";
+  } else {
     backendApiBase = normalizeApiBase(apiBaseCustomInput.value);
     apiBaseHint.textContent =
-      "Enter the HTTPS URL (or local HTTP URL) of your self-hosted Revlo PR backend.";
-  } else {
-    backendApiBase = DEFAULT_HOSTED_API_BASE;
-    apiBaseHint.textContent =
-      "Reviews go to the hosted Revlo PR API over HTTPS. Your provider key is sent only for your review request and is never stored by the backend.";
+      "Paste the HTTPS URL of your own Revlo PR backend (free Render Blueprint, Docker, or another server). Local HTTP is allowed only for localhost / 127.0.0.1.";
   }
 
   const localBackend = mode === "local";
@@ -337,20 +329,18 @@ function showStatus(message, type = "") {
 }
 
 function previewApiBase() {
-  const mode = apiBaseModeSelect.value;
+  const mode = apiBaseModeSelect.value === "local" ? "local" : "custom";
   if (mode === "local") return LOCAL_API_BASE;
-  if (mode === "custom") {
-    return normalizeApiBase(apiBaseCustomInput.value) || "Custom backend URL";
-  }
-  return DEFAULT_HOSTED_API_BASE;
+  return normalizeApiBase(apiBaseCustomInput.value);
 }
 
 function previewIsLocal() {
-  const mode = apiBaseModeSelect.value;
+  const mode = apiBaseModeSelect.value === "local" ? "local" : "custom";
   if (mode === "local") return true;
-  if (mode !== "custom") return false;
+  const base = normalizeApiBase(apiBaseCustomInput.value);
+  if (!base) return false;
   try {
-    const hostname = new URL(normalizeApiBase(apiBaseCustomInput.value)).hostname;
+    const hostname = new URL(base).hostname;
     return hostname === "127.0.0.1" || hostname === "localhost";
   } catch {
     return false;
@@ -359,12 +349,24 @@ function previewIsLocal() {
 
 async function checkHealth() {
   const sequence = ++healthSequence;
+  const previewBase = previewApiBase();
+  if (!previewBase) {
+    backendDot.className = "status-dot is-offline";
+    backendTitle.textContent = "Backend not configured";
+    backendSub.textContent = "Set your own backend URL or choose Local";
+    backendHint.hidden = false;
+    backendHint.textContent =
+      "Deploy your own free backend (Render Blueprint, Docker, or local Python), then paste its URL above and press Save settings. Open the backend setup guide for step-by-step instructions.";
+    apiDocsLink.href = SETUP_GUIDE_URL;
+    apiDocsLink.textContent = "Backend setup guide";
+    return;
+  }
   const checkingLocal = previewIsLocal();
   backendDot.className = "status-dot is-checking";
   backendTitle.textContent = "Checking Revlo PR API…";
   backendSub.textContent = checkingLocal
-    ? previewApiBase()
-    : `${previewApiBase()} (waking free hosted API if asleep)`;
+    ? previewBase
+    : `${previewBase} (waking self-hosted backend if asleep)`;
   backendHint.hidden = true;
   refreshHealth.classList.add("is-checking");
 
@@ -382,10 +384,11 @@ async function checkHealth() {
   refreshHealth.classList.remove("is-checking");
 
   const config = response && response.config ? response.config : null;
-  const activeBase = (config && config.apiBase) || previewApiBase();
+  const activeBase = (config && config.apiBase) || previewBase;
   const activeMode =
-    (config && config.mode) || (apiBaseModeSelect.value === "local" ? "local" : "hosted");
-  apiDocsLink.href = `${activeBase}/docs`;
+    (config && config.mode) || (apiBaseModeSelect.value === "local" ? "local" : "custom");
+  apiDocsLink.href = activeBase ? `${activeBase}/docs` : SETUP_GUIDE_URL;
+  apiDocsLink.textContent = activeBase ? "API docs" : "Backend setup guide";
 
   if (response && response.ok) {
     backendDot.className = "status-dot is-online";
@@ -393,18 +396,26 @@ async function checkHealth() {
     const providers = Array.isArray(response.data && response.data.providers)
       ? response.data.providers.length
       : 0;
-    const hostedLabel = response.data && response.data.hosted ? "hosted" : "local";
+    const hostedLabel = response.data && response.data.hosted ? "hosted mode" : "local mode";
     backendSub.textContent = `${activeBase}${providers ? ` · ${hostedLabel} · ${providers} providers` : ""}`;
     backendHint.hidden = true;
   } else {
     backendDot.className = "status-dot is-offline";
+    if (config && config.configured === false) {
+      backendTitle.textContent = "Backend not configured";
+      backendSub.textContent = "Set your own backend URL or choose Local";
+      backendHint.hidden = false;
+      backendHint.textContent =
+        "Press Save settings to connect your backend, or open the backend setup guide to deploy one.";
+      return;
+    }
     backendTitle.textContent = "Revlo PR API offline";
-    backendSub.textContent = activeBase;
+    backendSub.textContent = activeBase || previewBase;
     backendHint.hidden = false;
     backendHint.textContent =
       activeMode === "local"
         ? "Start the backend from the repo root: cd backend, then .\\venv312\\Scripts\\python.exe -m uvicorn main:app --host 127.0.0.1 --port 8000"
-        : "Check your internet connection and press Refresh. The free hosted API sleeps after 15 minutes of inactivity, so the first check can take up to a minute to wake it. If it keeps failing, switch the Backend setting to Local or Custom URL.";
+        : "Check that the backend URL is correct and reachable, then press Refresh. Free Render services sleep after 15 minutes idle and can take up to a minute to wake. Open the backend setup guide if you have not deployed a backend yet.";
   }
 }
 
@@ -469,13 +480,14 @@ async function loadSettings() {
 settingsForm.addEventListener("submit", async (event) => {
   event.preventDefault();
 
-  const mode = apiBaseModeSelect.value;
+  const mode = apiBaseModeSelect.value === "local" ? "local" : "custom";
   let customBase = "";
   if (mode === "custom") {
-    customBase = normalizeApiBase(apiBaseCustomInput.value);
-    if (!customBase) {
+    const rawCustom = apiBaseCustomInput.value.trim();
+    customBase = normalizeApiBase(rawCustom);
+    if (rawCustom && !customBase) {
       showStatus(
-        "Enter a valid HTTPS backend URL (HTTP is allowed only for localhost / 127.0.0.1).",
+        "Enter a valid HTTPS backend URL (HTTP is allowed only for localhost / 127.0.0.1), or clear the field to configure it later.",
         "error"
       );
       apiBaseCustomInput.focus();
@@ -504,11 +516,11 @@ settingsForm.addEventListener("submit", async (event) => {
     return;
   }
 
-  if (mode === "custom") {
+  if (mode === "custom" && customBase) {
     const origin = new URL(customBase).origin;
     const granted = await requestHostPermission(origin);
     if (!granted) {
-      showStatus("Chrome permission for that custom backend URL was denied.", "error");
+      showStatus("Chrome permission for that backend URL was denied.", "error");
       return;
     }
   }
@@ -537,12 +549,7 @@ settingsForm.addEventListener("submit", async (event) => {
   }
 
   backendMode = mode;
-  backendApiBase =
-    mode === "local"
-      ? LOCAL_API_BASE
-      : mode === "custom"
-        ? customBase
-        : DEFAULT_HOSTED_API_BASE;
+  backendApiBase = mode === "local" ? LOCAL_API_BASE : customBase;
   updateApiDocsLink();
   showStatus("Settings saved ✓", "success");
   saveBtn.textContent = "Saved ✓";

@@ -3340,6 +3340,203 @@ html {
     transform: none;
 }
 
+/* Backend setup */
+
+.setup-section {
+    background: var(--paper);
+    border-bottom: 1.5px solid var(--ink);
+}
+
+.setup-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+    align-items: stretch;
+}
+
+.setup-card {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    height: 100%;
+    padding: 28px;
+    background: var(--cream);
+    border: 1.5px solid var(--ink);
+    border-radius: 24px;
+    box-shadow: 4px 4px 0 var(--ink), 0 18px 34px -24px rgba(16, 16, 18, 0.4);
+}
+
+.setup-head h3 {
+    margin: 10px 0 0;
+    font: 700 22px/1.15 var(--display);
+    letter-spacing: -0.03em;
+}
+
+.setup-badge {
+    display: inline-flex;
+    padding: 5px 10px;
+    font: 700 9.5px/1.2 var(--mono);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    background: var(--yellow);
+    border: 1.5px solid var(--ink);
+    border-radius: 999px;
+    box-shadow: 1.5px 1.5px 0 var(--ink);
+}
+
+.setup-card > p {
+    color: rgba(16, 16, 18, 0.76);
+    font-size: 13.5px;
+    line-height: 1.65;
+}
+
+.setup-card code {
+    padding: 1px 5px;
+    font: 600 0.88em/1.4 var(--mono);
+    background: rgba(16, 16, 18, 0.06);
+    border: 1px solid rgba(16, 16, 18, 0.12);
+    border-radius: 6px;
+    overflow-wrap: anywhere;
+}
+
+.setup-steps {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+    counter-reset: setup-step;
+}
+
+.setup-steps li {
+    position: relative;
+    padding-left: 30px;
+    color: rgba(16, 16, 18, 0.8);
+    font-size: 13.5px;
+    line-height: 1.6;
+    counter-increment: setup-step;
+}
+
+.setup-steps li::before {
+    position: absolute;
+    top: 1px;
+    left: 0;
+    display: grid;
+    place-items: center;
+    width: 21px;
+    height: 21px;
+    font: 700 11px/1 var(--display);
+    content: counter(setup-step);
+    background: var(--cream-deep);
+    border: 1.5px solid var(--ink);
+    border-radius: 50%;
+    box-shadow: 1.5px 1.5px 0 var(--ink);
+}
+
+.setup-steps a {
+    font-weight: 700;
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 3px;
+}
+
+.setup-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding-top: 6px;
+    margin-top: auto;
+}
+
+.setup-code {
+    overflow: hidden;
+    background: #17171a;
+    border: 1.5px solid var(--ink);
+    border-radius: 14px;
+    box-shadow: 2px 2px 0 rgba(16, 16, 18, 0.22);
+}
+
+.setup-code-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 12px;
+    color: rgba(251, 247, 236, 0.55);
+    font: 600 10px/1.2 var(--mono);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    background: #19191e;
+    border-bottom: 1px solid rgba(251, 247, 236, 0.14);
+}
+
+.setup-code pre {
+    padding: 14px;
+    margin: 0;
+    overflow-x: auto;
+    color: #f4efe2;
+    font: 500 11.5px/1.75 var(--mono);
+}
+
+.setup-code code {
+    padding: 0;
+    color: inherit;
+    font: inherit;
+    background: none;
+    border: none;
+    border-radius: 0;
+    overflow-wrap: normal;
+}
+
+.setup-card > p.setup-tip {
+    padding: 12px 14px;
+    margin-top: auto;
+    color: var(--ink-soft);
+    font-size: 12.5px;
+    line-height: 1.55;
+    background: var(--cream-deep);
+    border: 1px solid var(--border-strong);
+    border-radius: 12px;
+}
+
+.setup-note {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 24px;
+    align-items: center;
+    justify-content: space-between;
+    padding: 18px 22px;
+    margin-top: 24px;
+    font-size: 13.5px;
+    line-height: 1.6;
+    background: var(--cream-deep);
+    border: 1.5px solid var(--ink);
+    border-radius: 16px;
+    box-shadow: 3px 3px 0 var(--ink);
+}
+
+.setup-note a {
+    font-weight: 750;
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 3px;
+}
+
+@media (max-width: 1024px) {
+    .setup-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 640px) {
+    .setup-card {
+        padding: 20px;
+    }
+
+    .setup-note {
+        padding: 15px 16px;
+    }
+}
+
 /* Responsive */
 
 @media (min-width: 1121px) {

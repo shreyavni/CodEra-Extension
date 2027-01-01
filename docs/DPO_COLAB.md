@@ -9,8 +9,8 @@ Review some PRs with the extension, click **Accept**/**Reject** on suggestions, 
 The API endpoint returns the JSONL as content rather than writing a file on the server:
 
 ```powershell
-# Hosted API (add your install's client ID header)
-curl -X POST https://shreyavni-codera-backend-nkw7.onrender.com/feedback/export-dpo `
+# Self-hosted HTTPS backend (add your install's client ID header)
+curl -X POST https://<your-backend-url>/feedback/export-dpo `
   -H "X-Revlo-Client-Id: <your-installation-id>"
 
 # Local/self-hosted backend (no header required in local mode)
@@ -18,7 +18,7 @@ curl -X POST http://127.0.0.1:8000/feedback/export-dpo
 # -> {"exported": 12, "skipped_malformed": 0, "filename": "revlo-dpo-dataset.jsonl", "content": "..."}
 ```
 
-The popup's **Export DPO dataset** button handles the download for you. `GET /feedback/stats` (with the same client ID in hosted mode) shows the number of usable preference pairs.
+The popup's **Export DPO dataset** button handles the download for you. `GET /feedback/stats` (with the same client ID when the backend runs in hosted-safety mode) shows the number of usable preference pairs.
 
 At least a few dozen accepted and rejected pairs with non-empty `original_code` / `suggested_code` give usable signal.
 

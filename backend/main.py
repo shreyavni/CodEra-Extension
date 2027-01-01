@@ -52,7 +52,7 @@ logging.basicConfig(
 )
 logger = logging.getLogger("revlo.api")
 
-app = FastAPI(title="Revlo PR — BYOK Multi-Agent PR Reviewer", version="1.2.0")
+app = FastAPI(title="Revlo PR — BYOK Multi-Agent PR Reviewer", version="1.3.0")
 
 _allowed_origins = [
     origin.strip()

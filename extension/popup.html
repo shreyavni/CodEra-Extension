@@ -18,7 +18,7 @@
                     <p>AI PR Review Agent</p>
                 </div>
             </div>
-            <span class="version-badge">v1.2.0</span>
+            <span class="version-badge">v1.3.0</span>
         </header>
 
         <section class="status-card" id="backendCard" aria-live="polite">
@@ -26,7 +26,7 @@
                 <span class="status-dot" id="backendDot" aria-hidden="true"></span>
                 <div class="status-text">
                     <strong id="backendTitle">Checking Revlo PR API…</strong>
-                    <span id="backendSub">Hosted HTTPS API</span>
+                    <span id="backendSub">Backend not configured</span>
                 </div>
             </div>
             <button type="button" class="status-refresh" id="refreshHealth" title="Recheck backend connection"
@@ -52,27 +52,32 @@
                 <section class="section">
                     <div class="section-head">
                         <h2>Backend</h2>
-                        <span class="field-hint">Hosted HTTPS or local</span>
+                        <span class="field-hint">Self-hosted URL or local</span>
                     </div>
 
                     <div class="field">
                         <label for="apiBaseMode">Connection</label>
                         <select id="apiBaseMode">
-                            <option value="hosted">Hosted (recommended)</option>
+                            <option value="custom">Self-hosted URL</option>
                             <option value="local">Local (127.0.0.1:8000)</option>
-                            <option value="custom">Custom URL</option>
                         </select>
-                        <p class="field-hint" id="apiBaseHint">Reviews go to the hosted Revlo PR API over HTTPS. Your
-                            provider key is sent only for your review request and is never stored by the backend.</p>
+                        <p class="field-hint" id="apiBaseHint">Paste the HTTPS URL of your own Revlo PR backend (free
+                            Render Blueprint, Docker, or another server). Local HTTP is allowed only for localhost /
+                            127.0.0.1.</p>
                     </div>
 
-                    <div class="field" id="customApiBaseField" hidden>
-                        <label for="apiBaseCustom">Custom backend URL</label>
+                    <div class="field" id="customApiBaseField">
+                        <label for="apiBaseCustom">Backend URL</label>
                         <input id="apiBaseCustom" type="text" placeholder="https://your-revlo-backend.example.com"
                             autocomplete="off" spellcheck="false" />
-                        <p class="field-hint">HTTPS URL of a self-hosted Revlo PR backend. Local HTTP endpoints are
-                            allowed.</p>
+                        <p class="field-hint">Your provider key is sent only to the backend URL you configure for your
+                            review request and is never stored by the Revlo PR backend.</p>
                     </div>
+
+                    <p class="field-hint">
+                        <a id="setupGuideLink" href="https://shreyavni.github.io/Revlo-PR/#setup-backend" target="_blank"
+                            rel="noopener noreferrer">How to set up your own backend ↗</a>
+                    </p>
                 </section>
 
                 <section class="section">
@@ -206,13 +211,13 @@
         <footer class="app-footer">
             <span>Open any GitHub PR, then click the <strong>Revlo PR</strong> button at the bottom-right.</span>
             <div class="footer-links">
-                <a id="apiDocsLink" href="https://shreyavni-codera-backend-nkw7.onrender.com/docs" target="_blank"
-                    rel="noopener noreferrer">API docs</a>
+                <a id="apiDocsLink" href="https://shreyavni.github.io/Revlo-PR/#setup-backend" target="_blank"
+                    rel="noopener noreferrer">Backend setup guide</a>
                 <span>·</span>
-                <a href="https://shreyavni.github.io/CodEra-Extension/privacy.html" target="_blank"
+                <a href="https://shreyavni.github.io/Revlo-PR/privacy.html" target="_blank"
                     rel="noopener noreferrer">Privacy</a>
                 <span>·</span>
-                <a href="https://github.com/shreyavni/CodEra-Extension" target="_blank"
+                <a href="https://github.com/shreyavni/Revlo-PR" target="_blank"
                     rel="noopener noreferrer">GitHub</a>
             </div>
         </footer>

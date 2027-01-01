@@ -50,7 +50,7 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(body["providers"], ["gemini", "groq"])
         self.assertTrue(body["hosted"])
         self.assertEqual(body["verification"], "static")
-        self.assertEqual(body["version"], "1.2.0")
+        self.assertEqual(body["version"], "1.3.0")
         self.assertEqual(body["rag"], "vector")
         self.assertIsInstance(body["active_reviews"], int)
         self.assertGreaterEqual(body["max_concurrent_reviews"], 1)

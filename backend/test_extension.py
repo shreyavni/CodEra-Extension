@@ -29,7 +29,7 @@ class ExtensionPackageTests(unittest.TestCase):
     def test_manifest_metadata_and_permissions(self):
         manifest = package_extension.load_manifest()
         self.assertEqual(manifest["manifest_version"], 3)
-        self.assertEqual(manifest["version"], "1.2.0")
+        self.assertEqual(manifest["version"], "1.3.0")
         self.assertLessEqual(len(manifest["description"]), 132)
         self.assertFalse(manifest.get("externally_connectable"))
         self.assertEqual(manifest.get("permissions"), ["storage"])
@@ -45,33 +45,46 @@ class ExtensionPackageTests(unittest.TestCase):
         )
         self.assertTrue(manifest.get("optional_host_permissions"))
 
-    def test_hosted_api_url_is_consistent_across_extension_files(self):
+    def test_self_hosted_backend_config_is_consistent_across_extension_files(self):
         manifest = package_extension.load_manifest()
         shared_js = (EXTENSION_DIR / "shared.js").read_text(encoding="utf-8")
         background_js = (EXTENSION_DIR / "background.js").read_text(encoding="utf-8")
         popup_js = (EXTENSION_DIR / "popup.js").read_text(encoding="utf-8")
         popup_html = (EXTENSION_DIR / "popup.html").read_text(encoding="utf-8")
-        match = re.search(r'DEFAULT_HOSTED_API_BASE\s*=\s*"([^"]+)"', shared_js)
-        self.assertIsNotNone(match)
-        hosted_url = match.group(1)
-        self.assertTrue(hosted_url.startswith("https://"))
+        self.assertIn('LOCAL_API_BASE = "http://127.0.0.1:8000"', shared_js)
+        self.assertIn(
+            'SETUP_GUIDE_URL = "https://shreyavni.github.io/Revlo-PR/#setup-backend"',
+            shared_js,
+        )
+        self.assertNotIn("DEFAULT_HOSTED_API_BASE", shared_js)
         self.assertIn("RevloShared", background_js)
         self.assertIn("RevloShared", popup_js)
+        self.assertIn("SETUP_GUIDE_URL", background_js)
+        self.assertIn("SETUP_GUIDE_URL", popup_js)
         self.assertIn('importScripts("shared.js")', background_js)
         self.assertIn('src="shared.js"', popup_html)
-        self.assertIn(f"{hosted_url}/*", manifest["host_permissions"])
-        self.assertIn(f"{hosted_url}/docs", popup_html)
+        self.assertIn("https://shreyavni.github.io/Revlo-PR/#setup-backend", popup_html)
         self.assertIn(f'v{manifest["version"]}', popup_html)
+        self.assertEqual(
+            manifest["host_permissions"],
+            [
+                "https://github.com/*",
+                "http://127.0.0.1:8000/*",
+                "http://localhost:8000/*",
+            ],
+        )
+        for source in (shared_js, background_js, popup_js, popup_html):
+            self.assertNotIn("DEFAULT_HOSTED_API_BASE", source)
+            self.assertNotIn("onrender.com", source)
 
-    def test_render_blueprint_is_free_lightweight_and_matches_hosted_url(self):
+    def test_render_blueprint_is_free_lightweight_and_generic(self):
         render_yaml = (REPO_ROOT / "render.yaml").read_text(encoding="utf-8")
-        hosted_js = (EXTENSION_DIR / "shared.js").read_text(encoding="utf-8")
         requirements = (REPO_ROOT / "backend" / "requirements-hosted.txt").read_text(
             encoding="utf-8"
         )
-        hosted_url = re.search(r'DEFAULT_HOSTED_API_BASE\s*=\s*"([^"]+)"', hosted_js).group(1)
         service_name = re.search(r"^\s*name:\s*(\S+)\s*$", render_yaml, re.MULTILINE).group(1)
-        self.assertEqual(hosted_url, f"https://{service_name}.onrender.com")
+        self.assertEqual(service_name, "revlo-pr-backend")
+        self.assertNotIn("shreyavni-codera-backend", render_yaml)
         for expected in (
             "plan: free",
             "runtime: python",
@@ -165,16 +178,22 @@ class ExtensionPackageTests(unittest.TestCase):
         background_js = (EXTENSION_DIR / "background.js").read_text(encoding="utf-8")
         content_js = (EXTENSION_DIR / "content.js").read_text(encoding="utf-8")
 
-        for element_id in ("apiBaseMode", "apiBaseCustom", "customApiBaseField"):
+        for element_id in ("apiBaseMode", "apiBaseCustom", "customApiBaseField", "setupGuideLink"):
             self.assertIn(f'id="{element_id}"', popup_html)
-        self.assertIn('<option value="hosted">Hosted (recommended)</option>', popup_html)
+        self.assertIn('<option value="custom">Self-hosted URL</option>', popup_html)
+        self.assertIn('<option value="local">Local (127.0.0.1:8000)</option>', popup_html)
+        self.assertNotIn('value="hosted"', popup_html)
         self.assertIn("never stored by the", popup_html)
+        self.assertIn("Backend not configured", popup_html)
+        self.assertIn("Backend not configured", popup_js)
 
         self.assertIn("X-Revlo-Client-Id", background_js)
         self.assertIn("revloClientId", background_js)
         self.assertIn("crypto.randomUUID", background_js)
-        self.assertIn("DEFAULT_HOSTED_API_BASE", shared_js)
+        self.assertIn("SETUP_GUIDE_URL", shared_js)
+        self.assertNotIn("DEFAULT_HOSTED_API_BASE", shared_js)
         self.assertIn("resolveApiConfig", background_js)
+        self.assertIn("UNCONFIGURED_ERROR", background_js)
 
         self.assertIn("RevloShared", popup_js)
         self.assertIn("resolveStoredApiConfig", popup_js)
@@ -233,8 +252,16 @@ class ExtensionPackageTests(unittest.TestCase):
                 (EXTENSION_DIR / "manifest.json").read_bytes().replace(b"\r\n", b"\n"),
             )
 
-        # The site must describe the hosted BYOK flow rather than claim there are no servers.
-        self.assertIn("Hosted", index_html)
+        # The site must describe the self-hosted backend setup flow rather than claim there are no servers.
+        self.assertIn('id="setup-backend"', index_html)
+        for expected in (
+            "Render Blueprint",
+            "Docker",
+            "Local Python",
+            "Self-hosted URL",
+            "Backend not configured",
+        ):
+            self.assertIn(expected, index_html)
         for stale in (
             "There are no Revlo PR servers",
             "Why do I need to run a local backend?",
@@ -242,13 +269,36 @@ class ExtensionPackageTests(unittest.TestCase):
             "Local-first",
             "No cloud account",
             "Local backend by design",
+            "Hosted HTTPS API",
+            "no localhost",
+            "Hosted (recommended)",
         ):
             self.assertNotIn(stale, index_html)
         self.assertNotIn("no developer-operated servers", privacy_html)
-        self.assertIn("hosted", privacy_html.lower())
+        self.assertIn("hosted-safety", privacy_html.lower())
         self.assertNotIn("hf.space", index_html)
         self.assertIn("Render", index_html)
         self.assertNotIn("hf.space", privacy_html)
+
+    def test_no_owner_hosted_backend_references(self):
+        targets = [
+            *EXTENSION_DIR.glob("*.js"),
+            EXTENSION_DIR / "manifest.json",
+            EXTENSION_DIR / "popup.html",
+            REPO_ROOT / "render.yaml",
+            REPO_ROOT / "README.md",
+            REPO_ROOT / "docs" / "index.html",
+            REPO_ROOT / "docs" / "privacy.html",
+            REPO_ROOT / "docs" / "PRIVACY.md",
+            REPO_ROOT / "docs" / "CHROME_WEB_STORE.md",
+            REPO_ROOT / "docs" / "DPO_COLAB.md",
+        ]
+        for path in targets:
+            self.assertNotIn(
+                "shreyavni-codera-backend",
+                path.read_text(encoding="utf-8"),
+                f"Owner backend reference left in {path}",
+            )
 
     def test_publish_site_download_removes_stale_versions(self):
         with tempfile.TemporaryDirectory() as temp_dir:

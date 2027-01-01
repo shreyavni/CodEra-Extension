@@ -8,14 +8,17 @@
 
 importScripts("shared.js");
 
-const { DEFAULT_HOSTED_API_BASE, LOCAL_API_BASE, normalizeApiBase } = globalThis.RevloShared;
+const { LOCAL_API_BASE, SETUP_GUIDE_URL, normalizeApiBase } = globalThis.RevloShared;
 const REVIEW_TIMEOUT_MS = 12 * 60 * 1000;
 const FEEDBACK_TIMEOUT_MS = 20 * 1000;
 const HEALTH_TIMEOUT_MS = 6000;
-const HOSTED_WAKE_TIMEOUT_MS = 75 * 1000;
+const REMOTE_WAKE_TIMEOUT_MS = 75 * 1000;
 const CLIENT_ID_KEY = "revloClientId";
 const BACKEND_START_HINT =
   "Start it from the backend folder: .\\venv312\\Scripts\\python.exe -m uvicorn main:app --host 127.0.0.1 --port 8000";
+const UNCONFIGURED_ERROR =
+  "Backend not configured.\n\nOpen the Revlo PR popup, paste your own backend URL (or choose Local), and press Save settings. Setup guide: " +
+  SETUP_GUIDE_URL;
 
 function storageGet(keys) {
   return new Promise((resolve) => {
@@ -39,13 +42,10 @@ function storageSet(values) {
 
 async function resolveApiConfig() {
   const data = await storageGet(["apiBaseMode", "apiBaseCustom"]);
-  const mode = ["hosted", "local", "custom"].includes(data.apiBaseMode)
-    ? data.apiBaseMode
-    : "hosted";
-  if (mode === "local") {
-    return { mode: "local", apiBase: LOCAL_API_BASE, hosted: false };
+  if (data.apiBaseMode === "local") {
+    return { mode: "local", apiBase: LOCAL_API_BASE, remote: false, configured: true };
   }
-  if (mode === "custom") {
+  if (data.apiBaseMode === "custom") {
     const custom = normalizeApiBase(data.apiBaseCustom);
     if (custom) {
       let hostname = "";
@@ -55,10 +55,17 @@ async function resolveApiConfig() {
         hostname = "";
       }
       const isLocalHost = hostname === "127.0.0.1" || hostname === "localhost";
-      return { mode: "custom", apiBase: custom, hosted: !isLocalHost };
+      return {
+        mode: "custom",
+        apiBase: custom,
+        remote: !isLocalHost,
+        configured: true,
+      };
     }
   }
-  return { mode: "hosted", apiBase: DEFAULT_HOSTED_API_BASE, hosted: true };
+  // Missing or legacy ("hosted") selections require the user to configure
+  // their own backend URL.
+  return { mode: "custom", apiBase: "", remote: false, configured: false };
 }
 
 function makeClientId() {
@@ -89,9 +96,9 @@ function friendlyError(error, config) {
     if (config && config.mode === "local") {
       return `Cannot reach the local Revlo PR backend at ${config.apiBase}. Make sure the server is running.\n${BACKEND_START_HINT}`;
     }
-    return `Cannot reach the Revlo PR backend at ${
-      config ? config.apiBase : DEFAULT_HOSTED_API_BASE
-    }. Check your internet connection, then press Refresh. If you self-host, update the Backend settings in the popup.`;
+    return `Cannot reach your Revlo PR backend${
+      config && config.apiBase ? ` at ${config.apiBase}` : ""
+    }. Check that the backend URL is correct and the server is reachable, then press Refresh in the popup. Setup guide: ${SETUP_GUIDE_URL}`;
   }
   return message;
 }
@@ -132,12 +139,15 @@ function startKeepAlive() {
 
 async function requestJson(path, { method = "GET", body, timeoutMs = 20000, signal } = {}) {
   const config = await resolveApiConfig();
+  if (!config.configured || !config.apiBase) {
+    throw configError(new Error(UNCONFIGURED_ERROR), config);
+  }
   const clientId = await getClientId();
   const controller = new AbortController();
-  // Free hosted services (Render) sleep when idle and can take ~1 minute to
-  // wake, so non-local requests get at least HOSTED_WAKE_TIMEOUT_MS.
-  const effectiveTimeoutMs = config.hosted
-    ? Math.max(timeoutMs, HOSTED_WAKE_TIMEOUT_MS)
+  // Self-hosted deployments on free tiers (e.g. Render) sleep when idle and
+  // can take ~1 minute to wake, so remote requests get a longer timeout.
+  const effectiveTimeoutMs = config.remote
+    ? Math.max(timeoutMs, REMOTE_WAKE_TIMEOUT_MS)
     : timeoutMs;
   const timer = setTimeout(() => controller.abort(), effectiveTimeoutMs);
   const stopKeepAlive = startKeepAlive();

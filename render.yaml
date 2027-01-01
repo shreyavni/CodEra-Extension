@@ -1,7 +1,9 @@
-# Free hosted backend blueprint for Render (no credit card, no paid plan).
+# Free self-hosted backend blueprint for Render (no credit card, no paid plan).
 #
-# In the Render Dashboard: New > Blueprint > select this repository.
-# Render service: https://shreyavni-codera-backend-nkw7.onrender.com (free plan).
+# In the Render Dashboard: New > Blueprint > select your fork of this repository.
+# Render creates a free web service; your backend URL is
+# https://<your-service>.onrender.com (paste it into the extension popup under
+# Backend -> Self-hosted URL).
 #
 # Free-plan notes:
 # - Spins down after 15 minutes without traffic; first request may take ~1 minute to wake.
@@ -12,7 +14,7 @@
 #   suspends free services for the rest of the month instead of billing overages.
 services:
   - type: web
-    name: shreyavni-codera-backend-nkw7
+    name: revlo-pr-backend
     runtime: python
     plan: free
     region: oregon

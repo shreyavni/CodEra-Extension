@@ -702,9 +702,7 @@
     }
 
     const provider = settings.provider || "gemini";
-    const backendMode = ["hosted", "local", "custom"].includes(settings.apiBaseMode)
-      ? settings.apiBaseMode
-      : "hosted";
+    const backendMode = settings.apiBaseMode === "local" ? "local" : "custom";
     if (provider === "ollama" && backendMode !== "local") {
       showError(
         "Ollama is only available with a local backend.\n\nOpen the Revlo PR popup, choose Gemini or Groq (or switch the connection to Local), and press Save."

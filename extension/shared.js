@@ -5,8 +5,8 @@
 (function (global) {
   "use strict";
 
-  const DEFAULT_HOSTED_API_BASE = "https://shreyavni-codera-backend-nkw7.onrender.com";
   const LOCAL_API_BASE = "http://127.0.0.1:8000";
+  const SETUP_GUIDE_URL = "https://shreyavni.github.io/Revlo-PR/#setup-backend";
 
   function normalizeApiBase(value) {
     if (typeof value !== "string") return "";
@@ -27,8 +27,8 @@
   }
 
   global.RevloShared = Object.freeze({
-    DEFAULT_HOSTED_API_BASE,
     LOCAL_API_BASE,
+    SETUP_GUIDE_URL,
     normalizeApiBase,
   });
 })(globalThis);

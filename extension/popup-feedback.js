@@ -10,7 +10,7 @@
 
   const EMPTY_FEEDBACK_TEXT =
     "No feedback yet. Open a GitHub PR, run a review, and Accept or Reject a finding.";
-  // Free hosted deployments sleep when idle and may need ~1 minute to wake.
+  // Self-hosted deployments on free tiers sleep when idle and may need ~1 minute to wake.
   const REQUEST_TIMEOUT_MS = 90000;
 
   function makeNode(tag, className, text) {

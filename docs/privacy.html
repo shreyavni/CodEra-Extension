@@ -5,7 +5,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Revlo PR Privacy Policy</title>
-    <meta name="description" content="Privacy policy for the Revlo PR Chrome extension and hosted BYOK API." />
+    <meta name="description" content="Privacy policy for the Revlo PR Chrome extension and self-hosted BYOK backend." />
     <link rel="icon" type="image/png" href="store/revlo-favicon.png" />
     <style>
         @font-face {
@@ -400,7 +400,7 @@
     <main class="page">
         <nav class="top-nav" aria-label="Site links">
             <a href="index.html">← Back to Revlo PR</a>
-            <a href="downloads/revlo-extension-v1.2.0.zip" download>Download extension ↓</a>
+            <a href="downloads/revlo-extension-v1.3.0.zip" download>Download extension ↓</a>
         </nav>
         <header>
             <span class="logo" aria-hidden="true">
@@ -413,14 +413,14 @@
         </header>
 
         <h1>Privacy Policy</h1>
-        <p class="meta">Effective date: December 28, 2026 · Applies to the Revlo PR Chrome extension (v1.2.0), the hosted
-            Revlo PR BYOK API, and the open-source backend when you self-host it.</p>
+        <p class="meta">Effective date: January 1, 2027 · Applies to the Revlo PR Chrome extension (v1.3.0) and the
+            self-hosted Revlo PR backend you deploy or run yourself.</p>
 
         <div class="callout">
             <p><strong>Short version:</strong> Revlo PR has no accounts and no analytics. Bring your own Gemini or Groq
-                key: it stays in Chrome and is sent over HTTPS with each review request. The hosted backend uses it in
-                memory only and never writes it to disk. Accept/Reject feedback is stored on the backend under a random
-                per-installation ID, separate from other installations.</p>
+                key: it stays in Chrome and is sent over HTTPS with each review request to the backend you configured.
+                The backend uses it in memory only and never writes it to disk. Accept/Reject feedback is stored on your
+                backend under a random per-installation ID, separate from other installations.</p>
         </div>
 
         <h2>1. Data stored in your browser</h2>
@@ -434,7 +434,7 @@
             </thead>
             <tbody>
                 <tr>
-                    <td>Connection setting (Hosted, Local, or Custom URL)</td>
+                    <td>Connection setting (Self-hosted URL or Local)</td>
                     <td>To remember which Revlo PR backend the extension should call.</td>
                 </tr>
                 <tr>
@@ -468,29 +468,31 @@
             </tbody>
         </table>
         <p>This data stays in your Chrome profile until you clear it or uninstall the extension. Keys and tokens are
-            sent only to the Revlo PR API endpoint you configured (the hosted HTTPS API by default, or a local/custom
-            backend you choose) and, for reviews, to the AI provider and GitHub as described below. They are not sent to
-            any other party.</p>
+            sent only to the Revlo PR backend endpoint you configure (a self-hosted HTTPS URL or a local backend) and,
+            for reviews, to the AI provider and GitHub as described below. They are not sent to any other party.</p>
 
         <h2>2. Data sent to the Revlo PR backend</h2>
         <p>When you start a review, the extension sends the pull request URL, your saved settings (provider, API key,
             model, optional GitHub token, posting and style flags), and your anonymous installation ID over HTTPS to
-            the configured backend. The default hosted API is
-            <code>https://shreyavni-codera-backend-nkw7.onrender.com</code>. The backend then:</p>
+            the backend you configured. Revlo PR does not operate a shared public backend: you deploy or run your own
+            instance (for example with the included Render Blueprint, Dockerfile, or local Python server), and no
+            request is sent anywhere until you configure its URL. The backend then:</p>
         <ul>
             <li><strong>Fetches the pull request and repository snapshot from GitHub</strong> using your GitHub token if
                 you supplied one, and otherwise anonymously.</li>
-            <li><strong>Retrieves repository review context.</strong> The default free hosted tier runs on Render's free
-                web service with lightweight lexical keyword-overlap retrieval (no embedding model) and ephemeral
-                storage (<code>/tmp</code>). A full/self-hosted deployment may instead use Tree-sitter chunks, Jina
-                ONNX code embeddings, and ChromaDB in ephemeral storage.</li>
+            <li><strong>Retrieves repository review context.</strong> The Render Blueprint starts in lightweight hosted
+                mode with lexical keyword-overlap retrieval (no embedding model) and ephemeral storage
+                (<code>/tmp</code>). A local/full deployment may instead use Tree-sitter chunks, Jina ONNX code
+                embeddings, and ChromaDB in ephemeral storage.</li>
             <li><strong>Sends review prompts to the AI provider you selected.</strong> For Gemini or Groq, the PR diff
                 and selected repository context are sent to that provider's API using your key. Ollama is available only
-                with a local/self-hosted backend; the hosted service rejects it.</li>
-            <li><strong>Verifies suggested fixes.</strong> The hosted API runs static checks only — <code>py_compile</code>,
-                Ruff comparison against the original line, and Tree-sitter or Node syntax checks. It does not create
-                virtual environments or execute repository tests. A local/self-hosted backend may additionally execute
-                repository tests from the PR snapshot in a temporary workspace.</li>
+                with a local backend or a self-hosted deployment running with hosted mode disabled; hosted-safety mode
+                rejects it.</li>
+            <li><strong>Verifies suggested fixes.</strong> In hosted-safety mode (the default for the Docker and Render
+                deployments), the backend runs static checks only — <code>py_compile</code>, Ruff comparison against the
+                original line, and Tree-sitter or Node syntax checks. It does not create virtual environments or execute
+                repository tests. A local backend may additionally execute repository tests from the PR snapshot in a
+                temporary workspace.</li>
             <li><strong>Stores Accept/Reject feedback per installation</strong> in a server-side JSONL log keyed by your
                 anonymous installation ID. Opening the Feedback / DPO tab returns only your own deduplicated summary;
                 clearing a decision removes that finding for your installation. Export returns your JSONL dataset as
@@ -500,12 +502,11 @@
                 permission to do so.</li>
         </ul>
         <p><strong>API key handling:</strong> your provider key and GitHub token are used in memory to process the
-            request that carried them. The hosted backend does not write them to disk or into feedback records and
-            leaves its own server-side provider key variables empty. The backend does not build a user account or
-            profile.</p>
-        <p><strong>Self-hosted/local mode:</strong> if you switch the popup connection to Local or a Custom URL, your
-            browser talks to that backend instead, and you control its files (<code>FEEDBACK_LOG_PATH</code>,
-            <code>CHROMA_PERSIST_DIR</code>) and its deployment configuration.</p>
+            request that carried them. The backend does not write them to disk or into feedback records, and in
+            hosted-safety mode it leaves its own server-side provider key variables empty. The backend does not build a
+            user account or profile.</p>
+        <p><strong>Self-hosted/local control:</strong> you choose and operate the backend, and you control its files
+            (<code>FEEDBACK_LOG_PATH</code>, <code>CHROMA_PERSIST_DIR</code>) and deployment configuration.</p>
 
         <h2>3. Third-party services</h2>
         <p>Their own privacy policies and terms apply when you use them:</p>
@@ -519,7 +520,7 @@
             <li><a href="https://groq.com/privacy-policy/" rel="noopener noreferrer" target="_blank">Groq Privacy
                     Policy</a>.</li>
             <li><a href="https://render.com/privacy" rel="noopener noreferrer" target="_blank">Render Privacy Policy</a>
-                — cloud hosting provider for the default hosted Revlo PR API.</li>
+                — optional cloud hosting provider if you deploy the Render Blueprint.</li>
             <li><a href="https://ollama.com/" rel="noopener noreferrer" target="_blank">Ollama</a> — only for local or
                 self-hosted use; runs on your machine and needs no key.</li>
         </ul>
@@ -530,7 +531,7 @@
         <ul>
             <li>No Revlo PR accounts, sign-in, advertising, analytics, telemetry, crash reporting, or tracking.</li>
             <li>We do not sell, rent, or share your data.</li>
-            <li>The hosted backend does not store provider API keys or GitHub tokens.</li>
+            <li>The backend does not store provider API keys or GitHub tokens in hosted-safety mode.</li>
             <li>We do not use your data for purposes unrelated to reviewing pull requests or to determine
                 creditworthiness.</li>
         </ul>
@@ -540,11 +541,11 @@
             <li><strong>Browser data:</strong> clear fields in the popup and save, clear individual feedback decisions
                 from the Feedback / DPO tab (which also removes them from the backend for your installation), or remove
                 the extension from <code>chrome://extensions</code> to delete its local storage.</li>
-            <li><strong>Hosted feedback:</strong> stored on ephemeral backend storage and keyed only by your anonymous
+            <li><strong>Backend feedback:</strong> stored on your backend and keyed only by your anonymous
                 installation ID. Clear decisions in the Feedback / DPO tab to remove them; backend storage may also be
-                reset on redeploy, restart, or free-tier spin-down (the default Render free service spins down after 15
-                minutes idle). DPO exports are downloaded directly to your browser.</li>
-            <li><strong>Self-hosted/local backend data:</strong> delete <code>backend/feedback/</code> and
+                reset on redeploy, restart, or Render free-tier spin-down (after 15 minutes idle). DPO exports are
+                downloaded directly to your browser.</li>
+            <li><strong>Backend data files:</strong> delete <code>backend/feedback/</code> and
                 <code>backend/chroma/</code>, or your configured <code>FEEDBACK_LOG_PATH</code> and
                 <code>CHROMA_PERSIST_DIR</code>.</li>
             <li><strong>Third-party data:</strong> refer to GitHub, Google, or Groq for data sent to those services.</li>
@@ -552,16 +553,16 @@
 
         <h2>6. Security</h2>
         <ul>
-            <li>The default hosted API is served over HTTPS. Local HTTP endpoints are allowed only for
-                <code>localhost</code> / <code>127.0.0.1</code>. If you self-host, put it behind HTTPS and do not expose
-                unauthenticated development servers to untrusted networks.</li>
-            <li>The hosted API validates GitHub PR URLs, enforces request-size, concurrency and rate limits, and
-                disables pytest execution in hosted mode.</li>
+            <li>Remote backend URLs must use HTTPS. Local HTTP endpoints are allowed only for <code>localhost</code> /
+                <code>127.0.0.1</code>. Put any public deployment behind HTTPS and do not expose unauthenticated
+                development servers to untrusted networks.</li>
+            <li>Hosted-safety mode validates GitHub PR URLs, enforces request-size, concurrency and rate limits, and
+                disables pytest execution. Keep it enabled for any backend reachable by other people.</li>
             <li>API keys and GitHub tokens are stored unencrypted in Chrome's local extension storage, so anyone with
                 access to your browser profile can read them. Use limited-scope tokens and revoke keys you no longer
                 need.</li>
-            <li>The extension is open source at <a href="https://github.com/shreyavni/CodEra-Extension"
-                    rel="noopener noreferrer" target="_blank">github.com/shreyavni/CodEra-Extension</a>.</li>
+            <li>The extension source is available at <a href="https://github.com/shreyavni/Revlo-PR"
+                    rel="noopener noreferrer" target="_blank">github.com/shreyavni/Revlo-PR</a>.</li>
         </ul>
 
         <h2>7. Chrome Web Store Limited Use</h2>
@@ -579,13 +580,13 @@
             notes.</p>
 
         <h2>10. Contact</h2>
-        <p>Open an issue at <a href="https://github.com/shreyavni/CodEra-Extension/issues" rel="noopener noreferrer"
-                target="_blank">github.com/shreyavni/CodEra-Extension/issues</a>.</p>
+        <p>Open an issue at <a href="https://github.com/shreyavni/Revlo-PR/issues" rel="noopener noreferrer"
+                target="_blank">github.com/shreyavni/Revlo-PR/issues</a>.</p>
 
         <footer>
-            Revlo PR is free and open-source software. Source and documentation: <a
-                href="https://github.com/shreyavni/CodEra-Extension" rel="noopener noreferrer"
-                target="_blank">shreyavni/CodEra-Extension</a>.
+            Revlo PR is free and source-available software. Source and documentation: <a
+                href="https://github.com/shreyavni/Revlo-PR" rel="noopener noreferrer"
+                target="_blank">shreyavni/Revlo-PR</a>.
         </footer>
     </main>
 </body>

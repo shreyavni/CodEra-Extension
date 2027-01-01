@@ -1,8 +1,8 @@
-"""Deploy the Revlo PR hosted backend to a Hugging Face Docker Space.
+"""Deploy your own Revlo PR backend to a Hugging Face Docker Space.
 
 Usage:
     set HF_TOKEN=hf_xxx          # or put HF_TOKEN=hf_xxx in .env
-    python scripts/deploy_hf_space.py --repo-id shreyavni/revlo-backend
+    python scripts/deploy_hf_space.py --repo-id <your-user>/revlo-backend
 
     # Preview the staged files without uploading:
     python scripts/deploy_hf_space.py --dry-run
@@ -24,7 +24,7 @@ from dotenv import load_dotenv
 
 ROOT = Path(__file__).resolve().parent.parent
 BACKEND_DIR = ROOT / "backend"
-DEFAULT_REPO_ID = "shreyavni/revlo-backend"
+DEFAULT_REPO_ID = os.getenv("HF_SPACE_REPO_ID", "").strip()
 EXCLUDED_BACKEND_PREFIXES = ("test_",)
 EXCLUDED_BACKEND_FILES = {"train_dpo.py", "cli.py", "requirements-dpo.txt"}
 
@@ -38,7 +38,7 @@ app_port: 7860
 pinned: false
 ---
 
-# Revlo PR Hosted Backend
+# Revlo PR Backend
 
 FastAPI backend for the Revlo PR Chrome extension (BYOK multi-agent PR review).
 
@@ -139,11 +139,17 @@ def _load_env_files() -> None:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--repo-id", default=DEFAULT_REPO_ID, help=f"HF Space id (default: {DEFAULT_REPO_ID}).")
+    parser.add_argument(
+        "--repo-id",
+        default=DEFAULT_REPO_ID or None,
+        help="HF Space id, e.g. <user>/revlo-backend (or set HF_SPACE_REPO_ID).",
+    )
     parser.add_argument("--private", action="store_true", help="Create the Space as private (not reachable by the extension).")
     parser.add_argument("--dry-run", action="store_true", help="Stage files locally and print them without uploading.")
     parser.add_argument("--wait", type=int, default=0, metavar="SECONDS", help="Poll the public /health URL after upload.")
     args = parser.parse_args(argv)
+    if not args.repo_id:
+        parser.error("--repo-id is required (or set HF_SPACE_REPO_ID).")
 
     if args.dry_run:
         with tempfile.TemporaryDirectory(prefix="revlo-hf-space-") as temp_dir:
@@ -175,7 +181,7 @@ def main(argv: list[str] | None = None) -> int:
                 "this FastAPI backend).\n"
                 "Options:\n"
                 "  1. Use the free Render Blueprint (render.yaml) - no credit card or paid plan:\n"
-                "     see README.md -> Deploying the hosted backend -> Render.\n"
+                "     see README.md -> Self-hosting -> Option A (Render).\n"
                 "  2. Subscribe to Hugging Face PRO, then rerun this command.\n"
                 "  3. Deploy the same Dockerfile to another container host (for example "
                 "Google Cloud Run, which requires a billing account).\n"

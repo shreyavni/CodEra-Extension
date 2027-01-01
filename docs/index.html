@@ -6,11 +6,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Revlo PR — AI PR Review Agent</title>
     <meta name="description"
-        content="Revlo PR is a free, BYOK AI pull request reviewer with repo-aware context, verified fixes, and a closed-loop DPO feedback workflow. Bring your own free Gemini or Groq key — hosted HTTPS API, no localhost." />
+        content="Revlo PR is a free, BYOK AI pull request reviewer with repo-aware context, verified fixes, and a closed-loop DPO feedback workflow. Bring your own free Gemini or Groq key and connect your own self-hosted backend." />
     <meta name="theme-color" content="#ffd21f" />
     <meta property="og:title" content="Revlo PR — AI PR Review Agent" />
     <meta property="og:description"
-        content="Multi-agent PR reviews with repository context, verified fixes, and Accept/Reject DPO feedback. Free, BYOK, hosted HTTPS API." />
+        content="Multi-agent PR reviews with repository context, verified fixes, and Accept/Reject DPO feedback. Free, BYOK, self-hosted backend via Render Blueprint, Docker, or local Python." />
     <meta property="og:type" content="website" />
     <link rel="icon" type="image/png" href="store/revlo-favicon.png" />
     <link rel="preload" href="fonts/manrope-latin.woff2" as="font" type="font/woff2" crossorigin />
@@ -30,21 +30,22 @@
                     <img src="store/revlo-mark.png" width="26" height="28" alt="" />
                 </span>
                 <span class="brand-text"><span>Revlo</span><span class="brand-pr">PR</span></span>
-                <span class="brand-badge">v1.2</span>
+                <span class="brand-badge">v1.3</span>
             </a>
 
             <nav class="nav" id="siteNav" aria-label="Main navigation">
                 <span class="nav-pill" id="navPill" aria-hidden="true"></span>
                 <a href="#features">Features</a>
                 <a href="#how-it-works">How it works</a>
+                <a href="#setup-backend">Backend setup</a>
                 <a href="#showcase">UI showcase</a>
                 <a href="#faq">FAQ</a>
                 <a href="privacy.html">Privacy</a>
-                <a href="https://github.com/shreyavni/CodEra-Extension" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+                <a href="https://github.com/shreyavni/Revlo-PR" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
             </nav>
 
             <div class="header-actions">
-                <a class="btn btn-primary btn-sm header-download" href="downloads/revlo-extension-v1.2.0.zip" download>
+                <a class="btn btn-primary btn-sm header-download" href="downloads/revlo-extension-v1.3.0.zip" download>
                     <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4"
                         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path d="M12 3v12" />
@@ -80,11 +81,12 @@
                         <h1>WHAT'S<br />FIXED<span class="h1-dot">.</span></h1>
                         <p class="hero-lead">
                             Revlo PR reads your repository like an engineer, runs three AI agents over every pull
-                            request, and verifies each suggested fix before you ever see it. Hosted HTTPS API — no
-                            localhost or Python. Then it learns from your Accept / Reject calls.
+                            request, and verifies each suggested fix before you ever see it. Connect your own backend
+                            — a free Render Blueprint, Docker, or local Python — then it learns from your Accept /
+                            Reject calls.
                         </p>
                         <div class="hero-actions">
-                            <a class="pill-cta" href="downloads/revlo-extension-v1.2.0.zip" download>
+                            <a class="pill-cta" href="downloads/revlo-extension-v1.3.0.zip" download>
                                 <span>Download extension</span>
                                 <span class="cta-circle" aria-hidden="true">
                                     <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor"
@@ -94,7 +96,7 @@
                                     </svg>
                                 </span>
                             </a>
-                            <a class="hero-link" href="https://github.com/shreyavni/CodEra-Extension" target="_blank"
+                            <a class="hero-link" href="https://github.com/shreyavni/Revlo-PR" target="_blank"
                                 rel="noopener noreferrer">
                                 <svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true">
                                     <path
@@ -108,7 +110,7 @@
                             <li><span class="proof-mark" aria-hidden="true">✓</span> Verified fixes</li>
                             <li><span class="proof-mark" aria-hidden="true">✓</span> No account needed</li>
                         </ul>
-                        <p class="swap-hint"><span>Click the cards or use ← →</span> to swap features · v1.2.0 .zip</p>
+                        <p class="swap-hint"><span>Click the cards or use ← →</span> to swap features · v1.3.0 .zip</p>
                     </div>
 
                     <div class="hero-stack reveal is-visible">
@@ -160,7 +162,7 @@
                                 <div class="slide-foot">
                                     <span class="slide-kicker">02 · proof over promises</span>
                                     <h3>Fixes are checked before you see them</h3>
-                                    <p>Patches are verified in an isolated workspace — compile, syntax, and Ruff diff in hosted mode, plus pytest when self-hosted. Unverifiable fixes are withheld.</p>
+                                    <p>Patches are verified in an isolated workspace — compile, syntax, and Ruff diff in hosted-safety mode, plus pytest with a local backend. Unverifiable fixes are withheld.</p>
                                 </div>
                                 <span class="slide-arrow" aria-hidden="true">↗</span>
                             </article>
@@ -180,14 +182,14 @@
                                     </div>
                                     <div class="ctx-tags">
                                         <span>AST chunks</span>
-                                        <span>Lexical hosted</span>
+                                        <span>Lexical lite</span>
                                         <span>Jina + Chroma</span>
                                     </div>
                                 </div>
                                 <div class="slide-foot">
                                     <span class="slide-kicker">03 · repo-wide context</span>
                                     <h3>Reads the repo, not just the diff</h3>
-                                    <p>Self-hosted mode uses Tree-sitter AST chunks with Jina code embeddings in ChromaDB. The free hosted tier uses lightweight lexical keyword retrieval to fit a 512 MB free instance.</p>
+                                    <p>Local/self-hosted mode uses Tree-sitter AST chunks with Jina code embeddings in ChromaDB. The free Render Blueprint enables lightweight lexical keyword retrieval to fit a 512 MB instance.</p>
                                 </div>
                                 <span class="slide-arrow" aria-hidden="true">↗</span>
                             </article>
@@ -223,10 +225,10 @@
                                 aria-label="BYOK privacy: Bring your own key over HTTPS. Activate to show the next feature.">
                                 <div class="slide-top">
                                     <span class="slide-pill">BYOK Privacy</span>
-                                    <span class="slide-pill slide-pill-alt">Hosted HTTPS</span>
+                                    <span class="slide-pill slide-pill-alt">Self-hosted HTTPS</span>
                                 </div>
                                 <div class="slide-art art-dark art-private">
-                                    <div class="term-row"><span class="term-dot"></span> Revlo PR API (HTTPS) <b>online</b></div>
+                                    <div class="term-row"><span class="term-dot"></span> Your Revlo PR API (HTTPS) <b>online</b></div>
                                     <div class="term-row"><span class="term-dot"></span> Gemini / Groq · BYOK</div>
                                     <div class="term-row"><span class="term-dot"></span> no accounts · no analytics</div>
                                     <div class="term-badge">keys sent per request, never stored</div>
@@ -234,7 +236,7 @@
                                 <div class="slide-foot">
                                     <span class="slide-kicker">05 · your code stays yours</span>
                                     <h3>Private by architecture, free to start</h3>
-                                    <p>Your provider key stays in Chrome storage and is sent over HTTPS only with your review request. Self-host for fully offline Ollama.</p>
+                                    <p>Your provider key stays in Chrome storage and is sent over HTTPS only with your review request to the backend you deploy. Run local for fully offline Ollama.</p>
                                 </div>
                                 <span class="slide-arrow" aria-hidden="true">↗</span>
                             </article>
@@ -278,14 +280,14 @@
                     </div>
                     <div class="stage-join">
                         <span class="join-label">Join us</span>
-                        <a class="social-dot" href="https://github.com/shreyavni/CodEra-Extension" target="_blank"
+                        <a class="social-dot" href="https://github.com/shreyavni/Revlo-PR" target="_blank"
                             rel="noopener noreferrer" aria-label="GitHub repository" title="GitHub">
                             <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
                                 <path
                                     d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.2c-3.4.7-4.1-1.5-4.1-1.5-.5-1.4-1.3-1.8-1.3-1.8-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.6-1.4-5.6-6.1 0-1.3.5-2.4 1.2-3.3-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.2 4.8 18.2 5 18.2 5c.6 1.7.2 2.9.1 3.2.8.9 1.2 2 1.2 3.3 0 4.7-2.9 5.8-5.6 6.1.4.4.8 1.1.8 2.2v3.4c0 .3.2.7.8.6A12 12 0 0 0 12 .5Z" />
                             </svg>
                         </a>
-                        <a class="social-dot" href="downloads/revlo-extension-v1.2.0.zip" download
+                        <a class="social-dot" href="downloads/revlo-extension-v1.3.0.zip" download
                             aria-label="Download extension" title="Download extension">
                             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
                                 stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -321,7 +323,7 @@
                 </div>
                 <div class="stat">
                     <strong>25 file types</strong>
-                    <span>AST chunks + Jina self-hosted; lexical retrieval hosted</span>
+                    <span>AST chunks + Jina local/self-hosted; lexical retrieval on the free tier</span>
                 </div>
                 <div class="stat">
                     <strong>BYOK</strong>
@@ -377,8 +379,8 @@
                         </svg>
                     </div>
                     <h3>Repo-aware context</h3>
-                    <p>Self-hosted mode uses Tree-sitter AST chunks, Jina ONNX code embeddings, and an incremental
-                        ChromaDB index to surface relevant context from the whole repository. The free hosted tier
+                    <p>Local/self-hosted mode uses Tree-sitter AST chunks, Jina ONNX code embeddings, and an incremental
+                        ChromaDB index to surface relevant context from the whole repository. The free Render Blueprint
                         uses lightweight lexical keyword retrieval so it fits a 512 MB free instance.</p>
                 </article>
 
@@ -393,7 +395,7 @@
                     <h3>Verified fixes</h3>
                     <p>Every suggested patch is applied in an isolated workspace and checked with compile/syntax
                         checks and a Ruff diff. Failed fixes are retried; unverifiable suggestions are withheld from
-                        GitHub. Self-hosted mode also runs your pytest suite.</p>
+                        GitHub. Local mode also runs your pytest suite.</p>
                 </article>
 
                 <article class="feature-card span-2 reveal">
@@ -460,8 +462,9 @@
                 <div class="section-heading reveal">
                     <span class="eyebrow">How it works</span>
                     <h2>From pull request to verified fix in four steps</h2>
-                    <p>The extension is the friendly UI. The free hosted Revlo PR API on Render handles repository
-                        retrieval, multi-agent review, and static fix verification over HTTPS.</p>
+                    <p>The extension is the friendly UI. Your own backend — deployed with the included free Render
+                        Blueprint, Docker, or local Python — handles repository retrieval, multi-agent review, and fix
+                        verification over HTTPS.</p>
                 </div>
 
                 <div class="how-grid">
@@ -471,44 +474,46 @@
                             <div>
                                 <h3>Download &amp; load the extension</h3>
                                 <p>Download the zip, unzip it, and load the folder as an unpacked extension in
-                                    Chrome. No Python install, no local server, and no account.</p>
+                                    Chrome. No account is needed.</p>
                             </div>
                         </li>
                         <li class="step">
                             <span class="step-num">2</span>
                             <div>
-                                <h3>Paste a free AI key</h3>
-                                <p>Open the popup, choose Gemini or Groq, and save your own key. It stays in Chrome
-                                    and is sent only with each review request over HTTPS. Gemini defaults to
-                                    <code>gemini-3.5-flash</code> with <code>gemini-3.5-flash-lite</code> fallback.
-                                    Self-hosters can switch the popup connection to Local or Custom for Ollama.</p>
+                                <h3>Deploy &amp; connect your backend</h3>
+                                <p>Pick one of the <a href="#setup-backend">three backend options</a>: the free Render
+                                    Blueprint (no credit card), Docker, or local Python. Paste its HTTPS URL under
+                                    <strong>Backend → Self-hosted URL</strong> in the popup and save — or choose
+                                    <strong>Local</strong> for <code>127.0.0.1:8000</code>.</p>
                             </div>
                         </li>
                         <li class="step">
                             <span class="step-num">3</span>
                             <div>
-                                <h3>Review any GitHub PR</h3>
-                                <p>Click <strong>Review PR</strong> in the bottom-right corner. The hosted API fetches
-                                    the PR and repository snapshot, retrieves relevant context, runs the agents, and
-                                    verifies each fix before showing it. After 15 minutes idle the free Render API
-                                    sleeps; the first request can take about a minute to wake it.</p>
+                                <h3>Paste a free AI key</h3>
+                                <p>Choose Gemini or Groq and save your own key. It stays in Chrome and is sent only
+                                    with each review request over HTTPS. Gemini defaults to
+                                    <code>gemini-3.5-flash</code> with <code>gemini-3.5-flash-lite</code> fallback.
+                                    Local mode also supports fully offline Ollama.</p>
                             </div>
                         </li>
                         <li class="step">
                             <span class="step-num">4</span>
                             <div>
-                                <h3>Give feedback, train your reviewer</h3>
-                                <p>Accept or Reject findings directly in the panel. Open the Feedback / DPO tab to
-                                    manage decisions and export the dataset, then fine-tune with the included Unsloth
-                                    script.</p>
+                                <h3>Review, then train your reviewer</h3>
+                                <p>Click <strong>Review PR</strong> in the bottom-right corner. Your backend fetches
+                                    the PR and repository snapshot, retrieves context, runs the agents, and verifies
+                                    each fix before showing it. Accept or Reject findings in the panel, then export the
+                                    dataset from the Feedback / DPO tab and fine-tune with the included Unsloth script.
+                                </p>
                             </div>
                         </li>
                     </ol>
 
-                    <div class="terminal-card reveal" aria-label="Hosted API request flow">
+                    <div class="terminal-card reveal" aria-label="Self-hosted backend request flow">
                         <div class="terminal-head">
                             <span class="browser-dots" aria-hidden="true"><span></span><span></span><span></span></span>
-                            <span class="terminal-title">Hosted API — request flow</span>
+                            <span class="terminal-title">Your backend — request flow</span>
                             <button class="copy-btn" id="copySetup" type="button" data-copy-target="setupCommand"
                                 aria-label="Copy request example">
                                 <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor"
@@ -519,19 +524,117 @@
                                 <span>Copy</span>
                             </button>
                         </div>
-                        <div class="terminal-body"><code id="setupCommand"><span class="t-comment"># no local server needed — the extension calls the free hosted HTTPS API</span>
-<span class="t-prompt">POST</span> <span class="t-path">https://shreyavni-codera-backend-nkw7.onrender.com/review</span>
+                        <div class="terminal-body"><code id="setupCommand"><span class="t-comment"># point the extension at the backend you deployed (Render, Docker, or local Python)</span>
+<span class="t-prompt">POST</span> <span class="t-path">https://&lt;your-backend-url&gt;/review</span>
 <span class="t-cmd">X-Revlo-Client-Id: &lt;anonymous-install-id&gt;</span>
 <span class="t-cmd">{ "pr_url": "https://github.com/owner/repo/pull/123",</span>
 <span class="t-cmd">  "provider": "gemini", "api_key": "&lt;your-key&gt;" }</span>
 
 <span class="t-ok">200 OK</span>  comments · summary · verified fixes · duration_ms</code></div>
                         <div class="terminal-foot">
-                            <span class="terminal-chip">Render free HTTPS tier</span>
+                            <span class="terminal-chip">Render Blueprint / Docker / local Python</span>
                             <span class="terminal-chip">BYOK key per request</span>
-                            <span class="terminal-chip">Static checks only in hosted mode</span>
+                            <span class="terminal-chip">Hosted-safety mode: static checks only</span>
                         </div>
                     </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="section setup-section" id="setup-backend">
+            <div class="container">
+                <div class="section-heading reveal">
+                    <span class="eyebrow">Backend setup</span>
+                    <h2>Bring your own backend,<br /><span class="hl">in about two minutes.</span></h2>
+                    <p>Revlo PR no longer ships a shared public backend. Deploy the FastAPI server under your own
+                        Render, Docker, or Python account, then paste its URL into the extension popup under
+                        <strong>Backend → Self-hosted URL</strong> (or choose <strong>Local</strong> for localhost).
+                        You own the URL, quota, and feedback data.</p>
+                </div>
+
+                <div class="setup-grid">
+                    <article class="setup-card reveal">
+                        <div class="setup-head">
+                            <span class="setup-badge">Recommended · free</span>
+                            <h3>Render Blueprint</h3>
+                        </div>
+                        <p>Creates a free web service from the included <code>render.yaml</code> (no credit card;
+                            sleeps after 15 minutes idle and wakes in about a minute). It runs lightweight lexical
+                            retrieval to fit 512 MB and enforces the hosted-safety limits.</p>
+                        <ol class="setup-steps">
+                            <li><a href="https://github.com/shreyavni/Revlo-PR/fork" target="_blank"
+                                    rel="noopener noreferrer">Fork this repository</a> into your GitHub account.</li>
+                            <li>Sign in to <a href="https://dashboard.render.com/register" target="_blank"
+                                    rel="noopener noreferrer">Render</a> and choose <strong>New →
+                                    Blueprint</strong>.</li>
+                            <li>Select your fork. Render reads <code>render.yaml</code> and deploys the
+                                <code>revlo-pr-backend</code> service.</li>
+                            <li>Open <code>https://&lt;your-service&gt;.onrender.com/health</code> and confirm
+                                <code>"hosted": true</code>, <code>"verification": "static"</code>, and
+                                <code>"rag": "lexical"</code>.</li>
+                            <li>Copy <code>https://&lt;your-service&gt;.onrender.com</code> into the popup under
+                                <strong>Backend → Self-hosted URL</strong> and press <strong>Save settings</strong>.</li>
+                        </ol>
+                        <div class="setup-actions">
+                            <a class="btn btn-primary btn-sm" href="https://github.com/shreyavni/Revlo-PR/fork"
+                                target="_blank" rel="noopener noreferrer">Fork on GitHub</a>
+                            <a class="btn btn-ghost btn-sm" href="https://dashboard.render.com/" target="_blank"
+                                rel="noopener noreferrer">Open Render</a>
+                        </div>
+                    </article>
+
+                    <article class="setup-card reveal">
+                        <div class="setup-head">
+                            <span class="setup-badge">Containers</span>
+                            <h3>Docker</h3>
+                        </div>
+                        <p>Build and run the root <code>Dockerfile</code> on any container host, or locally on port
+                            7860. The image enables hosted-safety defaults; set
+                            <code>REVLO_HOSTED_MODE=false</code> for a local-only server with Ollama and pytest
+                            verification.</p>
+                        <div class="setup-code">
+                            <div class="setup-code-head">
+                                <span>terminal</span>
+                                <button class="copy-btn" id="copyDocker" type="button"
+                                    data-copy-target="dockerCommand">Copy</button>
+                            </div>
+                            <pre><code id="dockerCommand">docker build -t revlo-pr .
+docker run --rm -p 7860:7860 revlo-pr</code></pre>
+                        </div>
+                        <p class="setup-tip">In the popup choose <strong>Backend → Self-hosted URL</strong> and enter
+                            <code>http://localhost:7860</code> (HTTP is allowed for localhost). For local-only extras:
+                            <code>docker run --rm -p 7860:7860 -e REVLO_HOSTED_MODE=false revlo-pr</code>.</p>
+                    </article>
+
+                    <article class="setup-card reveal">
+                        <div class="setup-head">
+                            <span class="setup-badge">Full vector RAG · Ollama</span>
+                            <h3>Local Python</h3>
+                        </div>
+                        <p>Run the FastAPI server directly from the repository. This mode unlocks Tree-sitter + Jina
+                            ONNX code embeddings with ChromaDB and optional offline Ollama.</p>
+                        <div class="setup-code">
+                            <div class="setup-code-head">
+                                <span>terminal</span>
+                                <button class="copy-btn" id="copyLocal" type="button"
+                                    data-copy-target="localCommand">Copy</button>
+                            </div>
+                            <pre><code id="localCommand">python -m venv backend\venv312
+backend\venv312\Scripts\python.exe -m pip install -r backend\requirements.txt
+cd backend
+uvicorn main:app --host 127.0.0.1 --port 8000</code></pre>
+                        </div>
+                        <p class="setup-tip">In the popup choose <strong>Backend → Local (127.0.0.1:8000)</strong> and
+                            press <strong>Save settings</strong>. Confirm
+                            <code>http://127.0.0.1:8000/health</code> reports <code>"rag": "vector"</code> and
+                            <code>"verification": "sandbox"</code>.</p>
+                    </article>
+                </div>
+
+                <div class="setup-note reveal">
+                    <strong>Bring your own key.</strong> Whichever option you pick, choose Gemini or Groq in the
+                    popup and paste your own free API key. The backend uses it in memory per request and never stores
+                    it. <a href="#faq">Read the FAQ ↓</a>
                 </div>
             </div>
         </section>
@@ -554,8 +657,8 @@
                 </button>
                 <button class="showcase-tab" type="button" role="tab" aria-selected="false"
                     data-image="store/screenshot-2-settings-1280x800.png" data-title="Settings popup"
-                    data-desc="Hosted API health, Gemini / Groq BYOK tabs, optional local/custom backend, and GitHub posting."
-                    data-alt="Revlo PR extension settings popup with provider tabs and a hosted API connected status."
+                    data-desc="Self-hosted backend health, Gemini / Groq BYOK tabs, local mode, and GitHub posting."
+                    data-alt="Revlo PR extension settings popup with provider tabs and a backend connected status."
                     data-target="showcaseImage">
                     Settings popup
                 </button>
@@ -596,10 +699,11 @@
                 <div class="download-copy">
                     <span class="eyebrow">Get started free</span>
                     <h2>Bring Revlo PR to your <em>pull requests.</em></h2>
-                    <p>Download the Chrome extension, load it unpacked, and paste a free Gemini or Groq key. No
-                        localhost, no Python, no Revlo PR account — just bring your own key.</p>
+                    <p>Download the Chrome extension, load it unpacked, connect your own backend (free Render
+                        Blueprint, Docker, or local Python), and paste a free Gemini or Groq key. No Revlo PR account
+                        required.</p>
                     <div class="download-actions">
-                        <a class="btn btn-primary btn-lg" href="downloads/revlo-extension-v1.2.0.zip" download>
+                        <a class="btn btn-primary btn-lg" href="downloads/revlo-extension-v1.3.0.zip" download>
                             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
                                 stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                 <path d="M12 3v12" />
@@ -607,9 +711,9 @@
                                 <path d="M5 21h14" />
                             </svg>
                             Download extension
-                            <span class="btn-meta">v1.2.0 · .zip</span>
+                            <span class="btn-meta">v1.3.0 · .zip</span>
                         </a>
-                        <a class="btn btn-ghost btn-lg" href="https://github.com/shreyavni/CodEra-Extension" target="_blank"
+                        <a class="btn btn-ghost btn-lg" href="https://github.com/shreyavni/Revlo-PR" target="_blank"
                             rel="noopener noreferrer">Browse source</a>
                     </div>
                     <ul class="download-meta">
@@ -639,8 +743,9 @@
                         <li class="install-step">
                             <span class="step-num">3</span>
                             <div>
-                                <strong>Add a key &amp; review</strong>
-                                <p>Open the popup, save your free Gemini or Groq key, open any GitHub PR, and click
+                                <strong>Connect backend &amp; key</strong>
+                                <p>Follow the <a href="#setup-backend">backend setup guide</a>, paste its URL in the
+                                    popup, save your free Gemini or Groq key, then open any GitHub PR and click
                                     <strong>Review PR</strong>.</p>
                             </div>
                         </li>
@@ -658,41 +763,49 @@
 
             <div class="faq-list reveal">
                 <details class="faq-item" name="revlo-faq">
+                    <summary>Why do I need my own backend?</summary>
+                    <p class="faq-answer">Revlo PR no longer ships a shared public backend, so each user runs or
+                        deploys their own instance and controls its quota and data. The included Render Blueprint
+                        creates a free HTTPS backend in a few clicks (no credit card), and the same repository can run
+                        in Docker or with local Python. The extension starts with <strong>Backend not configured</strong>
+                        until you paste your backend URL under <strong>Self-hosted URL</strong> or choose
+                        <strong>Local</strong>.</p>
+                </details>
+                <details class="faq-item" name="revlo-faq">
                     <summary>Is Revlo PR really free?</summary>
                     <p class="faq-answer">Yes. Revlo PR is free to use, fork, and modify under the Revlo PR
                         Non-Commercial License — you may not sell it or claim it as your own work, and you must keep
-                        attribution to the original project. The default hosted backend runs on Render's free web
-                        tier (no credit card or paid Render plan), and it works with Google Gemini's free tier and
-                        Groq's free tier — no paid infrastructure or Revlo PR subscription is required. Render sleeps
-                        the free service after 15 minutes idle, so the first request may take about a minute to wake.
-                        You only pay if you choose a paid AI provider tier on your own. Self-hosters can also use
-                        Ollama.</p>
+                        attribution to the original project. You bring your own backend and keys: the Render Blueprint
+                        uses Render's free web tier (no credit card or paid Render plan), and Google Gemini and Groq
+                        both offer free tiers. Render sleeps a free service after 15 minutes idle, so the first
+                        request may take about a minute to wake. You only pay if you choose a paid host or AI provider
+                        tier. Ollama is free and local.</p>
                 </details>
                 <details class="faq-item" name="revlo-faq">
                     <summary>Where does my code go?</summary>
                     <p class="faq-answer">When you run a review, the extension sends the PR URL, your settings, and
-                        your provider key over HTTPS to the hosted Revlo PR API on Render. That API fetches the PR and
-                        repository snapshot from GitHub, retrieves relevant context in an ephemeral server workspace
-                        (lightweight lexical retrieval on the free tier; Jina embeddings + ChromaDB when self-hosted),
-                        and sends review prompts only to the AI provider you select (Gemini or Groq). Your API key is
+                        your provider key over HTTPS to the backend URL you configured (your Render deployment,
+                        Docker host, or local Python server). That backend fetches the PR and repository snapshot from
+                        GitHub, retrieves relevant context in an ephemeral workspace (lightweight lexical retrieval on
+                        the free Render tier; Jina embeddings + ChromaDB with local/full mode), and sends review
+                        prompts only to the AI provider you select (Gemini, Groq, or local Ollama). Your API key is
                         used in memory for that request and is not written to disk. Accept/Reject feedback is stored
-                        on the backend under a random per-installation ID so your Feedback / DPO tab stays separate;
-                        hosted storage is ephemeral. No accounts, no analytics, no telemetry. You can also self-host
-                        the included Docker backend or run it locally with Ollama.</p>
+                        on your backend under a random per-installation ID so your Feedback / DPO tab stays separate.
+                        No accounts, no analytics, no telemetry.</p>
                 </details>
                 <details class="faq-item" name="revlo-faq">
                     <summary>Is my API key stored on the server?</summary>
                     <p class="faq-answer">No. Your provider key is stored only in <code>chrome.storage.local</code> in
-                        your browser and sent with each review request over HTTPS. The Revlo PR backend uses it in memory
-                        for that request and never writes it to disk; server-side provider keys are left empty. The
-                        optional GitHub token is handled the same way.</p>
+                        your browser and sent with each review request over HTTPS. Your Revlo PR backend uses it in
+                        memory for that request and never writes it to disk; server-side provider keys are left empty.
+                        The optional GitHub token is handled the same way.</p>
                 </details>
                 <details class="faq-item" name="revlo-faq">
                     <summary>Do I need to run anything locally?</summary>
-                    <p class="faq-answer">No. Download the zip, load it unpacked in Chrome, paste a free Gemini or Groq
-                        key, and review PRs. Running Python or uvicorn is optional and only needed if you want to
-                        self-host the backend or use Ollama offline. The same Dockerfile can deploy your own hosted
-                        instance, and the popup has a Local or Custom URL connection option.</p>
+                    <p class="faq-answer">Not necessarily. The quickest path is the free Render Blueprint, which runs
+                        your backend in the cloud without Python on your machine. Choose Docker if you prefer a
+                        container host, or Local Python if you want full vector RAG and offline Ollama. Every option
+                        is covered in the <a href="#setup-backend">backend setup guide</a>.</p>
                 </details>
                 <details class="faq-item" name="revlo-faq">
                     <summary>What do Accept and Reject mean for DPO training?</summary>
@@ -705,9 +818,9 @@
                     <summary>Which AI models are supported?</summary>
                     <p class="faq-answer">Gemini defaults to <code>gemini-3.5-flash</code> with
                         <code>gemini-3.5-flash-lite</code> as fallback and Groq defaults to
-                        <code>llama-3.3-70b-versatile</code>; both work with the hosted API. Ollama (default
-                        <code>qwen2.5-coder:7b</code>) is available only when you self-host or switch to a local
-                        backend. Each provider has a Model override field in the popup.</p>
+                        <code>llama-3.3-70b-versatile</code>; both work with your self-hosted backend. Ollama (default
+                        <code>qwen2.5-coder:7b</code>) is available when you run a local backend or disable hosted
+                        mode. Each provider has a Model override field in the popup.</p>
                 </details>
                 <details class="faq-item" name="revlo-faq">
                     <summary>Can Revlo PR post review comments back to GitHub?</summary>
@@ -718,10 +831,10 @@
                 </details>
                 <details class="faq-item" name="revlo-faq">
                     <summary>Why is the first review slower after a break?</summary>
-                    <p class="faq-answer">The default hosted API runs on Render's free web tier, which spins down after
-                        15 minutes without traffic. The next request wakes it in about a minute; the popup shows a
-                        "waking free hosted API" status and the extension waits automatically. After that, reviews run
-                        at normal speed. Self-hosted or paid deployments can avoid the sleep.</p>
+                    <p class="faq-answer">If you deployed on Render's free web tier, the service spins down after 15
+                        minutes without traffic. The next request wakes it in about a minute; the popup shows a
+                        "waking self-hosted backend" status and the extension waits automatically. After that, reviews
+                        run at normal speed. Local or paid deployments avoid the sleep.</p>
                 </details>
             </div>
         </section>
@@ -735,7 +848,7 @@
                     <h2>Review smarter.<br /><span class="footer-hl">Ship safer.</span></h2>
                 </div>
                 <div class="footer-cta-actions">
-                    <a class="btn btn-primary btn-lg" href="downloads/revlo-extension-v1.2.0.zip" download>
+                    <a class="btn btn-primary btn-lg" href="downloads/revlo-extension-v1.3.0.zip" download>
                         <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor"
                             stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <path d="M12 3v12" />
@@ -744,7 +857,7 @@
                         </svg>
                         Download extension
                     </a>
-                    <a class="btn btn-footer-ghost btn-lg" href="https://github.com/shreyavni/CodEra-Extension"
+                    <a class="btn btn-footer-ghost btn-lg" href="https://github.com/shreyavni/Revlo-PR"
                         target="_blank" rel="noopener noreferrer">
                         <svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true">
                             <path
@@ -766,19 +879,19 @@
                     <p>Free, open-source, multi-agent pull request reviews with verified fixes and a closed-loop DPO
                         workflow. Bring your own key — your code stays yours.</p>
                     <div class="footer-badges" aria-label="Project facts">
-                        <span>Hosted on Render</span>
+                        <span>Self-hosted backend</span>
                         <span>BYOK keys</span>
                         <span>Non-commercial</span>
                     </div>
                     <div class="footer-social">
-                        <a class="social-dot" href="https://github.com/shreyavni/CodEra-Extension" target="_blank"
+                        <a class="social-dot" href="https://github.com/shreyavni/Revlo-PR" target="_blank"
                             rel="noopener noreferrer" aria-label="GitHub repository" title="GitHub">
                             <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
                                 <path
                                     d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.2c-3.4.7-4.1-1.5-4.1-1.5-.5-1.4-1.3-1.8-1.3-1.8-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.6-1.4-5.6-6.1 0-1.3.5-2.4 1.2-3.3-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.2 4.8 18.2 5 18.2 5c.6 1.7.2 2.9.1 3.2.8.9 1.2 2 1.2 3.3 0 4.7-2.9 5.8-5.6 6.1.4.4.8 1.1.8 2.2v3.4c0 .3.2.7.8.6A12 12 0 0 0 12 .5Z" />
                             </svg>
                         </a>
-                        <a class="social-dot" href="downloads/revlo-extension-v1.2.0.zip" download
+                        <a class="social-dot" href="downloads/revlo-extension-v1.3.0.zip" download
                             aria-label="Download extension" title="Download extension">
                             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
                                 stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -801,17 +914,17 @@
                     <ul>
                         <li><a href="#features">Features</a></li>
                         <li><a href="#how-it-works">How it works</a></li>
+                        <li><a href="#setup-backend">Backend setup</a></li>
                         <li><a href="#showcase">UI showcase</a></li>
-                        <li><a href="downloads/revlo-extension-v1.2.0.zip" download>Download extension</a></li>
+                        <li><a href="downloads/revlo-extension-v1.3.0.zip" download>Download extension</a></li>
                     </ul>
                 </div>
                 <div class="footer-col">
                     <h4>Resources</h4>
                     <ul>
-                        <li><a href="https://github.com/shreyavni/CodEra-Extension" target="_blank"
+                        <li><a href="https://github.com/shreyavni/Revlo-PR" target="_blank"
                                 rel="noopener noreferrer">GitHub repository</a></li>
-                        <li><a href="https://github.com/shreyavni/CodEra-Extension#readme" target="_blank"
-                                rel="noopener noreferrer">Setup guide</a></li>
+                        <li><a href="#setup-backend">Backend setup guide</a></li>
                         <li><a href="DPO_COLAB.md">DPO fine-tuning guide</a></li>
                         <li><a href="CHROME_WEB_STORE.md">Store submission kit</a></li>
                     </ul>
@@ -821,7 +934,7 @@
                     <ul>
                         <li><a href="#faq">FAQ</a></li>
                         <li><a href="privacy.html">Privacy policy</a></li>
-                        <li><a href="https://github.com/shreyavni/CodEra-Extension/blob/main/LICENSE" target="_blank"
+                        <li><a href="https://github.com/shreyavni/Revlo-PR/blob/main/LICENSE" target="_blank"
                                 rel="noopener noreferrer">License</a></li>
                     </ul>
                 </div>
@@ -829,7 +942,7 @@
 
             <div class="footer-bottom">
                 <span>© 2026 Revlo PR contributors · Non-Commercial License</span>
-                <span class="footer-status"><i aria-hidden="true"></i> Free Render tier may take ~1 min to wake</span>
+                <span class="footer-status"><i aria-hidden="true"></i> Self-hosted · BYOK · free Render tier may take ~1 min to wake</span>
                 <a class="footer-top-link" href="#top">Back to top ↑</a>
             </div>
         </div>

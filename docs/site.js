@@ -372,21 +372,21 @@
     }
   }
 
-  const copyButton = document.getElementById("copySetup");
-  if (copyButton) {
+  document.querySelectorAll(".copy-btn[data-copy-target]").forEach((copyButton) => {
+    const label = copyButton.querySelector("span") || copyButton;
+    const defaultLabel = label.textContent || "Copy";
     copyButton.addEventListener("click", async () => {
       const target = document.getElementById(copyButton.dataset.copyTarget || "");
       if (!target) return;
       const copied = await copyText(target.textContent || "");
-      const label = copyButton.querySelector("span");
-      if (label) label.textContent = copied ? "Copied!" : "Select & copy";
+      label.textContent = copied ? "Copied!" : "Select & copy";
       copyButton.classList.toggle("is-copied", copied);
       window.setTimeout(() => {
-        if (label) label.textContent = "Copy";
+        label.textContent = defaultLabel;
         copyButton.classList.remove("is-copied");
       }, 1800);
     });
-  }
+  });
 
   /* ---------------------------------------------------------------- */
   /* Screenshot tabs + lightbox                                        */
