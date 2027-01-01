@@ -474,8 +474,8 @@
           </div>
         </div>
         <footer class="panel-footer">
-          <span>Revlo PR API · keys sent per request</span>
-          <span>Provider keys never stored by Revlo PR</span>
+          <span>Self-hosted backend · keys sent per request</span>
+          <span>Provider keys never stored</span>
         </footer>
       </section>
     `;

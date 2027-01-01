@@ -363,7 +363,7 @@ async function checkHealth() {
   }
   const checkingLocal = previewIsLocal();
   backendDot.className = "status-dot is-checking";
-  backendTitle.textContent = "Checking Revlo PR API…";
+  backendTitle.textContent = "Checking your backend…";
   backendSub.textContent = checkingLocal
     ? previewBase
     : `${previewBase} (waking self-hosted backend if asleep)`;
@@ -392,7 +392,7 @@ async function checkHealth() {
 
   if (response && response.ok) {
     backendDot.className = "status-dot is-online";
-    backendTitle.textContent = "Revlo PR API connected";
+    backendTitle.textContent = "Backend connected";
     const providers = Array.isArray(response.data && response.data.providers)
       ? response.data.providers.length
       : 0;
@@ -409,7 +409,7 @@ async function checkHealth() {
         "Press Save settings to connect your backend, or open the backend setup guide to deploy one.";
       return;
     }
-    backendTitle.textContent = "Revlo PR API offline";
+    backendTitle.textContent = "Backend offline";
     backendSub.textContent = activeBase || previewBase;
     backendHint.hidden = false;
     backendHint.textContent =
