@@ -6,7 +6,7 @@ It is **free and bring-your-own-key (BYOK)**: use the hosted HTTPS API with your
 
 **Website & download:** [`docs/index.html`](docs/index.html) — live at <https://shreyavni.github.io/Revlo-PR/> (GitHub Pages, `main` / `/docs`), with a direct **Download extension** button, self-hosted fonts, responsive layout, and a matching privacy page at <https://shreyavni.github.io/Revlo-PR/privacy.html>.
 
-> **Hosted API URL:** the extension defaults to `https://shreyavni-codera-backend-nkw7.onrender.com`, a **Render free web service** defined by [`render.yaml`](render.yaml) (no credit card or paid plan) and already live and verified at `/health`. Render free services sleep after 15 minutes idle and take about a minute to wake, so the first request may be slower. To run your own copy, deploy the blueprint or point the extension at your own HTTPS instance via **Custom URL** in the popup — see [Deploying the hosted backend](#deploying-the-hosted-backend).
+> **Hosted API URL:** Render free services sleep after 15 minutes idle and take about a minute to wake, so the first request may be slower. To run your own copy, deploy the blueprint or point the extension at your own HTTPS instance via **Custom URL** in the popup — see [Deploying the hosted backend](#deploying-the-hosted-backend).
 
 ---
 
