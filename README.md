@@ -1,7 +1,5 @@
 # Revlo PR — Free, BYOK Multi-Agent PR Review Agent
 
-  [License](https://www.google.com/search?q=LICENSE)
-
 Revlo PR reviews GitHub Pull Requests with AST-aware repository context, a 3-agent LangGraph pipeline, verified suggested fixes, and a closed-loop DPO fine-tuning workflow driven by your Accept/Reject feedback.
 
 It is **free and bring-your-own-key (BYOK)**: use the Chrome extension with your own free Gemini or Groq key — no account, no Python install required — or self-host the included Docker/FastAPI backend with full vector RAG and offline Ollama.
