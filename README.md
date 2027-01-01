@@ -430,6 +430,11 @@ Compares **Single Prompt**, **RAG Only**, and **Full Revlo PR (Multi-Agent + ver
 
 ## License
 
-Revlo PR is free to use, fork, modify, and share for **non-commercial** purposes, provided you keep attribution to the original project. **You may not sell it or claim it as your own work.** See [`LICENSE`](LICENSE) for the full terms.
+Copyright (c) 2027 Avni Shukla.
+
+**Revlo PR** is free to use, fork, modify, and share for **non-commercial purposes only** under the [PolyForm Noncommercial License 1.0.0](LICENSE), provided you retain the original copyright and attribution notices. **You may not sell this software, use it for commercial purposes, or claim it as your own work.**
+
+See the [`LICENSE`](LICENSE) file for full terms and conditions.
+
 
 > Note: because of the non-commercial and attribution restrictions, this is a source-available license rather than an OSI-approved open-source license.
